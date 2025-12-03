@@ -1,0 +1,3609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CA Firm GST Filing Tracker</title>
+    <!-- Load Tailwind CSS --><script src="https://cdn.tailwindcss.com"></script>
+    <!-- Configure Tailwind to use Inter font and custom colors --><script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        'primary-blue': '#023C6C', 
+                        'secondary-gray': '#F9FAFB',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom scrollbar for better aesthetics */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+        /* Style for the active menu item */
+        .active-form {
+            background-color: #66AC4C; 
+            color: #000000; 
+            font-weight: 600;
+        }
+        .menu-item:hover {
+            background-color: #bae6fd; 
+        }
+        .toggle-icon {
+            display: inline-block;
+            transition: transform 0.2s;
+        }
+        .toggle-icon.rotated {
+            transform: rotate(90deg);
+        }
+        /* Modal backdrop and container styles */
+        .modal-backdrop {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.6);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background-color: white;
+            padding: 2rem;
+            border-radius: 1rem;
+            width: 90%;
+            /* Landscape mode change: increased max-width */
+            max-width: 800px; 
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+            transform: scale(0.9);
+            transition: transform 0.3s ease-out;
+            max-height: 90vh; 
+            overflow-y: auto; 
+        }
+        /* New smaller modal for password confirmation and batch ops */
+        .password-modal-content {
+            max-width: 400px;
+            padding: 1.5rem;
+        }
+         .batch-modal-content {
+            max-width: 600px;
+            padding: 2rem;
+        }
+        .modal-backdrop.open {
+            display: flex;
+        }
+        .modal-backdrop.open .modal-content {
+            transform: scale(1);
+        }
+        
+        /* Custom style for client management buttons */
+        #delete-client-btn {
+            display: none; /* Hidden by default */
+        }
+        
+        /* Style for the active main tab (Tracker vs Overview) */
+        .active-main-tab {
+            background-color: #023C6C !important;
+            color: white !important;
+        }
+        
+        /* FIX FOR MONTHLY OVERVIEW FILTER WIDTHS */
+        .filter-input, .filter-select {
+            /* Keep full width of the TH container, but let TH sizes shrink */
+            width: 100%; 
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.375rem; /* rounded-md */
+            border: 1px solid #ccc;
+            font-size: 0.875rem; /* text-sm */
+            line-height: 1.25rem;
+            margin-top: 4px;
+            box-sizing: border-box; /* Ensure padding/border is inside the 100% width */
+        }
+        .filter-select {
+            padding: 0.35rem 0.5rem;
+            background-color: white;
+        }
+        
+        /* Force smaller minimum width on specific filter inputs */
+        /* These styles will now be less aggressive, as the structure change helps immensely */
+        #client-name-filter, #filing-date-filter, #status-filter {
+            max-width: 100%; /* Resetting to be driven by container width */
+            width: 100%; 
+            display: block;
+        }
+
+        /* Apply min-width constraints to monthly headers to guarantee fit and wrap */
+        #overview-table-head th {
+            /* Adjusted widths for better mobile/desktop fit in Monthly View */
+            width: 33.33%; 
+            min-width: 120px; /* Ensures the column itself has space */
+            box-sizing: border-box;
+        }
+        
+        /* New style for the filter bar row */
+        .filter-row {
+            background-color: #f1f5f9; /* Tailwind's gray-100 or similar light color */
+        }
+        /* END FIX */
+
+        /* Style for Annual Overview matrix sticky header/column */
+        .annual-matrix-container {
+             /* Enables horizontal scrolling */
+            overflow-x: auto;
+        }
+        .annual-matrix-table {
+             /* Ensure the table width is determined by content, not container */
+             width: max-content; 
+        }
+        .annual-matrix-table th {
+            white-space: nowrap;
+        }
+        .annual-matrix-table td {
+             white-space: nowrap;
+             min-width: 100px; /* Gives enough space for date + status */
+        }
+        /* Ensure content in matrix cells displays correctly */
+        .annual-matrix-table td span {
+             display: inline-block;
+             width: 100%;
+             text-align: center;
+        }
+
+        .annual-matrix-table th.sticky-name,
+        .annual-matrix-table td.sticky-name {
+            position: sticky;
+            left: 0;
+            z-index: 10;
+            background-color: #F9FAFB; /* secondary-gray */
+            border-right: 1px solid #e5e7eb;
+            width: 250px; /* Fixed width for client name column */
+            min-width: 250px;
+            max-width: 250px;
+        }
+        .annual-matrix-table th.sticky-sl {
+            position: sticky;
+            left: 0; 
+            z-index: 11; /* Above sticky name cell */
+            background-color: #023C6C;
+            border-right: 1px solid #000;
+            width: 60px;
+            min-width: 60px;
+            max-width: 60px;
+        }
+        /* Fix for sticky column background when scrolling */
+        .annual-matrix-table tbody tr:nth-child(odd) td.sticky-name {
+            background-color: white; /* Row background */
+        }
+        .annual-matrix-table tbody tr:nth-child(even) td.sticky-name {
+            background-color: #f9fafb; /* Alternating row background */
+        }
+        .annual-matrix-table thead th.sticky-name {
+             left: 60px; /* Position the Client Name header right after SL No */
+             border-left: 1px solid #000;
+        }
+        /* New style for the confirmation modal */
+        .confirm-modal-content {
+            max-width: 400px;
+            padding: 1.5rem;
+        }
+        
+        /* New styles for the date input in the table */
+        .date-input-cell {
+            padding: 0.5rem; 
+        }
+        .date-input-cell input {
+            padding: 4px 8px;
+            border-radius: 4px;
+            border: 1px solid #ccc;
+            font-size: 0.8rem;
+            width: 100%;
+            max-width: 120px; /* Constrain size */
+            display: inline-block;
+            box-sizing: border-box;
+        }
+        .clear-date-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 20px;
+            height: 20px;
+            margin-left: 8px;
+            border-radius: 50%;
+            background-color: #fca5a5; /* red-300 */
+            color: #b91c1c; /* red-700 */
+            font-weight: bold;
+            font-size: 0.75rem;
+            line-height: 1;
+            transition: all 0.15s;
+        }
+        .clear-date-btn:hover {
+            background-color: #ef4444; /* red-500 */
+            color: white;
+        }
+    </style>
+</head>
+<body class="bg-secondary-gray min-h-screen flex font-sans">
+
+    <!-- Application Logic (now using LocalStorage) --><script type="module">
+        // --- Core Application State ---
+        const FILING_COLLECTION_NAME = 'gst_filings';
+        const CLIENTS_LS_KEY = 'ca_firm_clients';
+        const DUE_DATE_LS_KEY = 'ca_firm_due_dates'; // New key for caching due dates
+        
+        // --- SECURITY CONSTANT ---
+        // NOTE: In a real-world scenario, this password should be securely managed 
+        // (e.g., via a secure environment variable or backend key)
+        const DELETE_PASSWORD = 'ADMIN'; 
+        // --- END SECURITY CONSTANT ---
+
+        // --- NEW PENDING ICON CONSTANT ---
+        // INCREASED SIZE to h-5 w-5 (from h-4 w-4)
+        const PENDING_ICON_URL = 'https://img.freepik.com/premium-psd/3d-red-glossy-exclamation-mark-symbol-with-transparent-background_702390-608.jpg?semt=ais_hybrid&w=740&q=80';
+        // --- END NEW PENDING ICON CONSTANT ---
+
+        // NEW CHECKMARK IMAGE URL
+        const CHECKMARK_URL = 'https://png.pngtree.com/png-clipart/20200225/original/pngtree-green-check-mark-icon-flat-style-png-image_5253210.jpg';
+
+
+        const ENTITY_TYPES = [
+            'Individual', 
+            'Corporate',  
+            'Firm',
+            'Limited Liability Partnership (LLP)',
+            'Association of Persons (AOP)',
+            'Body of Individuals (BOI)',
+            'Local Authority',
+            'Cooperative Society',
+            'Society',
+            'Trust'
+        ];
+        
+        // Define all exportable fields
+        const CLIENT_DATA_FIELDS = [
+             { key: 'name', label: 'Client Name', type: 'string', required: true },
+             { key: 'entityType', label: 'Entity Type', type: 'string', options: ENTITY_TYPES, required: true },
+             { key: 'panNumber', label: 'PAN Number (10 Digits)', type: 'string', required: true, length: 10 },
+             { key: 'address', label: 'Billing Address', type: 'string', required: false },
+             { key: 'emailId', label: 'Email ID', type: 'string', required: false },
+             { key: 'mobileNo', label: 'Mobile No (10 Digits)', type: 'string', required: true, length: 10 },
+             { key: 'serverDataPath', label: 'Server Data Path', type: 'string', required: false },
+             { key: 'companyAudit', label: 'Company Audit (TRUE/FALSE)', type: 'boolean', required: false },
+             { key: 'taxAudit', label: 'Tax Audit (44AB) (TRUE/FALSE)', type: 'boolean', required: false },
+             { key: 'incomeTaxReturn', label: 'Income Tax Return (TRUE/FALSE)', type: 'boolean', required: false },
+             { key: 'transferPricing', label: 'Transfer Pricing (TRUE/FALSE)', type: 'boolean', required: false },
+             { key: 'gstCompliance', label: 'GST Filings (TRUE/FALSE)', type: 'boolean', required: false },
+             { key: 'rocFilings', label: 'ROC Filings (TRUE/FALSE)', type: 'boolean', required: false },
+             { key: 'tdsReturns', label: 'TDS Returns (TRUE/FALSE)', type: 'boolean', required: false },
+             // Note: GST Registrations are too complex for simple CSV import/export
+        ];
+
+
+        const GST_STATE_CODES = [
+            { code: '01', name: 'Jammu & Kashmir' },
+            { code: '02', name: ' Himachal Pradesh' },
+            { code: '03', name: 'Punjab' },
+            { code: '04', name: 'Chandigarh' },
+            { code: '05', name: 'Uttarakhand' },
+            { code: '06', name: 'Haryana' },
+            { code: '07', name: 'Delhi' },
+            { code: '08', name: 'Rajasthan' },
+            { code: '09', name: 'Uttar Pradesh' },
+            { code: '10', name: 'Bihar' },
+            { code: '11', name: 'Sikkim' },
+            { code: '12', name: 'Arunachal Pradesh' },
+            { code: '13', name: 'Nagaland' },
+            { code: '14', name: 'Manipur' },
+            { code: '15', name: 'Mizoram' },
+            { code: '16', name: 'Tripura' },
+            { code: '17', name: 'Meghalaya' },
+            { code: '18', name: 'Assam' },
+            { code: '19', name: 'West Bengal' },
+            { code: '20', name: 'Jharkhand' },
+            { code: '21', name: 'Odisha' },
+            { code: '22', name: 'Chhattisgarh' },
+            { code: '23', name: 'Madhya Pradesh' },
+            { code: '24', name: 'Gujarat' },
+            { code: '25', name: 'Daman & Diu / Dadra & Nagar Haveli' },
+            { code: '27', name: 'Maharashtra' },
+            { code: '29', name: 'Karnataka' },
+            { code: '30', name: 'Goa' },
+            { code: '32', name: 'Kerala' },
+            { code: '33', name: 'Tamil Nadu' },
+            { code: '34', name: 'Puducherry' },
+            { code: '35', name: 'Andaman & Nicobar Islands' },
+            { code: '36', name: 'Telangana' },
+            { code: '37', name: 'Andhra Pradesh (New)' },
+            { code: '38', name: 'Ladakh' }
+        ];
+
+        // --- Client Management ---
+        const DEFAULT_CLIENTS = [
+            { name: 'Client A Holdings Ltd.', entityType: 'Corporate', panNumber: 'ABCDE1234C', address: '101, Main Street, Financial District, Mumbai - 400001', emailId: 'clienta@holdings.com', mobileNo: '9876543210', gstRegistrations: [{ full: '27AABCT1324H1ZJ', address: 'Registered Office in Maharashtra' }], companyAudit: true, taxAudit: false, incomeTaxReturn: true, transferPricing: true, gstCompliance: true, rocFilings: true, tdsReturns: false, serverDataPath: '\\\\Server\\Clients\\ClientA_FY25_26' },
+            { name: 'Balaraman & Sons', entityType: 'Firm', panNumber: 'FGHIJ5678K', address: '42, Industrial Area, Pune - 411018', emailId: 'balaraman@sons.in', mobileNo: '9998887770', gstRegistrations: [{ full: '29AACFM2908L1ZR', address: 'Primary Business Place in Karnataka' }, { full: '33AACFM2908L1Z1', address: 'Additional Registration in Tamil Nadu' }], companyAudit: false, taxAudit: true, incomeTaxReturn: true, transferPricing: false, gstCompliance: true, rocFilings: false, tdsReturns: true, serverDataPath: '\\\\Server\\Clients\\Balaraman_Sons' },
+            { name: 'Tech Solutions Pvt Ltd', entityType: 'Corporate', panNumber: 'LMNOP9012Q', address: '5th Floor, Cyber Towers, Chennai - 600006', emailId: 'tech@solutions.com', mobileNo: '9123456789', gstRegistrations: [{ full: '07AAACI7296B1ZG', address: 'First Registration in Delhi' }], companyAudit: true, taxAudit: true, incomeTaxReturn: true, transferPricing: true, gstCompliance: true, rocFilings: true, tdsReturns: true, serverDataPath: '\\\\Server\\Clients\\TechSolutions\\FY25' }
+        ];
+        
+        let clients = loadClients(); 
+        let currentClientName = clients.length > 0 ? clients[0].name : '';
+
+        // Global variable to track the current main view: 'tracker' or 'overview'
+        let currentMainView = 'overview'; 
+        
+        // Global variable to track the type of compliance overview: 'Monthly' or 'Annual'
+        // MODIFIED: Default to Monthly since Annual is being removed as an option
+        let currentOverviewType = 'Monthly'; 
+        
+        // Global array to hold references to GST PAN sync functions
+        window.gstPanSyncs = [];
+        
+        // State for tracking the client being prepared for deletion
+        let clientToDeleteName = null;
+        
+        // --- Compliance Overview Filtering State ---
+        // Global data store to hold the complete compliance data for filtering
+        let complianceData = []; // Used for Monthly view
+        let annualComplianceData = { annualData: [], annualPeriods: [], forms: [] }; // Used for Annual view
+        
+        let currentFilters = {
+            clientName: '',
+            filingDate: '', // Used for search (e.g., 'May 2025')
+            status: 'All' // 'All', 'Filed', 'Pending'
+        };
+
+
+        function loadClients() {
+            const clientsJson = localStorage.getItem(CLIENTS_LS_KEY);
+            
+            if (clientsJson) {
+                const loadedClients = JSON.parse(clientsJson);
+                // Return the loaded data, ensuring any new fields are defaulted for safety, 
+                // but prioritizing the saved values.
+                return loadedClients.map(client => ({
+                    // Define all boolean/string fields with sensible defaults (false/empty string)
+                    companyAudit: false, 
+                    taxAudit: false,
+                    incomeTaxReturn: false,
+                    transferPricing: false, 
+                    gstCompliance: false,
+                    rocFilings: false,
+                    tdsReturns: false, 
+                    serverDataPath: '', 
+                    // Spread existing client properties over defaults to ensure saved values are used
+                    ...client
+                }));
+            }
+            
+            // If localStorage is completely empty, start with the defaults and save them immediately.
+            // This ensures the initial state is saved so that subsequent loads find it.
+            if (DEFAULT_CLIENTS.length > 0) {
+                 // FIX: Use CLIENTS_LS_KEY instead of CLIENTS_COLLECTION_NAME
+                 localStorage.setItem(CLIENTS_LS_KEY, JSON.stringify(DEFAULT_CLIENTS)); 
+                 return DEFAULT_CLIENTS;
+            }
+
+            return []; // No clients if no defaults and no saved data.
+        }
+
+        function saveClients(newClientList) {
+            localStorage.setItem(CLIENTS_LS_KEY, JSON.stringify(newClientList));
+            clients = newClientList; // Update global state immediately
+        }
+        // --- END Client Management ---
+        
+        // Constants for FY structure
+        const FY_START_YEAR = 2025; 
+        const FY_END_YEAR_START_OF_FY = 2044; 
+
+        const AVAILABLE_FYS_FULL = [];
+        for (let y = FY_START_YEAR; y <= FY_END_YEAR_START_OF_FY; y++) {
+            AVAILABLE_FYS_FULL.push({
+                full: `${y}-${y + 1}`,
+                short: `${y}-${(y + 1).toString().slice(2)}`
+            });
+        }
+
+        const MONTHS = [
+            'April', 'May', 'June', 'July', 'August', 'September', 
+            'October', 'November', 'December', 'January', 'February', 'March'
+        ];
+        
+        const TDS_QUARTERS = [
+            { name: 'Q1 (Apr - Jun)', endMonth: 'June', dueMonth: 'July', dueDay: 31, dueYearOffset: 0 },
+            { name: 'Q2 (Jul - Sep)', endMonth: 'September', dueMonth: 'October', dueDay: 31, dueYearOffset: 0 },
+            { name: 'Q3 (Oct - Dec)', endMonth: 'December', dueMonth: 'January', dueDay: 31, dueYearOffset: 1 },
+            { name: 'Q4 (Jan - Mar)', endMonth: 'March', dueMonth: 'May', dueDay: 31, dueYearOffset: 1 }
+        ];
+
+        let currentFinancialYear = AVAILABLE_FYS_FULL[0].full; 
+        let currentForm = 'GSTR 1';
+        let currentPeriod = 'April ' + currentFinancialYear.substring(0, 4); 
+        
+        // --- LOCAL STORAGE UTILITIES ---
+
+        function generateLocalStorageKey(clientName = currentClientName, formName = currentForm, period = currentPeriod, gstin = 'default') {
+            // Include GSTIN in the key for multi-GSTIN tracking
+            return `${FILING_COLLECTION_NAME}_${clientName}_${formName}_${period}_${gstin}`;
+        }
+
+        function getLocalRecords(clientName = currentClientName, formName = currentForm, period = currentPeriod, gstin = 'default') {
+            const recordsJson = localStorage.getItem(generateLocalStorageKey(clientName, formName, period, gstin));
+            return recordsJson ? JSON.parse(recordsJson) : [];
+        }
+        
+        // MODIFIED: saveLocalRecord now expects gstin
+        function saveLocalRecord(record) {
+            // Find the correct GSTIN for saving based on current client name
+            const client = clients.find(c => c.name === record.clientName);
+            const gstinToSave = record.gstin || (client && client.gstRegistrations.length > 0 ? client.gstRegistrations[0].full : 'default');
+
+            const records = getLocalRecords(record.clientName, record.formName, record.filingPeriod, gstinToSave);
+            records.push(record);
+            localStorage.setItem(generateLocalStorageKey(record.clientName, record.formName, record.filingPeriod, gstinToSave), JSON.stringify(records));
+        }
+        
+        // MODIFIED: clearFilingHistory now needs the specific GSTIN to clear
+        function clearFilingHistory(gstinToClear) {
+            // We use the current global state (currentClientName, currentForm, currentPeriod)
+            const key = generateLocalStorageKey(currentClientName, currentForm, currentPeriod, gstinToClear);
+            localStorage.removeItem(key);
+            
+            showCustomAlert(`Filing history cleared for ${currentForm} (${currentPeriod}) of ${currentClientName} (${gstinToClear}).`);
+            
+            // Re-load the list to update the UI
+            // When clearing from the overview, we must reload the overview table
+            loadComplianceOverview(); 
+        }
+
+        function deleteClient(clientName) {
+            // Remove all filing history related to this client across all keys
+            const keysToRemove = [];
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (key && key.startsWith(`${FILING_COLLECTION_NAME}_${clientName}`)) {
+                    keysToRemove.push(key);
+                }
+            }
+            keysToRemove.forEach(key => localStorage.removeItem(key));
+
+            // Remove client from list
+            const updatedClients = clients.filter(c => c.name !== clientName);
+            saveClients(updatedClients);
+            
+            // Set new current client
+            currentClientName = updatedClients.length > 0 ? updatedClients[0].name : '';
+
+            // Update UI
+            closeModal('add-client-modal');
+            generateClientSelector();
+            
+            if (currentClientName) {
+                handleClientChange({ target: { value: currentClientName } });
+            } else {
+                window.location.reload(); // Simple reload to reset state if no clients left
+            }
+
+            showCustomAlert(`Client "${clientName}" and all associated filing history have been deleted.`);
+        }
+
+        // --- END LOCAL STORAGE UTILITIES ---
+
+
+        function calculateDueDate(formName, period, fyFull) {
+            const startYear = parseInt(fyFull.substring(0, 4));
+
+            if (formName === 'GSTR 9' || formName === 'GSTR 9C') {
+                const endYear = parseInt(fyFull.split('-')[1]);
+                return `31st December ${endYear}`;
+            }
+            
+            // --- ROC Filing Forms (Annual) ---
+            if (formName === 'ROC Annual Return') {
+                 const endYear = parseInt(fyFull.split('-')[1]);
+                 // AOC-4 and MGT-7 due date is typically 30th September (based on the AGM deadline of 30th Sept)
+                 return `30th September ${endYear}`;
+            }
+
+            // --- TDS Return Forms (24Q/26Q) ---
+            if (formName.startsWith('24Q') || formName.startsWith('26Q')) {
+                const periodName = period.split('(')[0].trim();
+                const quarter = TDS_QUARTERS.find(q => q.name.startsWith(periodName));
+                
+                if (!quarter) return "N/A";
+
+                let dueYear = startYear + quarter.dueYearOffset;
+                
+                // Special handling for Q4 (24Q is May 31, 26Q is April 30)
+                if (periodName === 'Q4') {
+                     const dueDay = (formName === '24Q - Salaries') ? 31 : 30;
+                     const dueMonthName = (formName === '24Q - Salaries') ? 'May' : 'April';
+                     return `${dueDay}th ${dueMonthName} ${dueYear}`;
+                }
+                
+                // For Q1, Q2, Q3 (always 31st of next month)
+                return `${quarter.dueDay}st ${quarter.dueMonth} ${dueYear}`;
+            }
+
+            // --- Income Tax Forms (Annual) ---
+            if (period === 'Annual ' + fyFull) {
+                const endYear = parseInt(fyFull.split('-')[1]);
+                
+                // ITR Due Date Logic:
+                if (formName === 'Income Tax Return') {
+                    // For simplicity, we use the latest due date (Oct 31st) if any audit/TP applies, 
+                    // otherwise fall back to July 31st (for non-audited/non-TP cases, e.g., individuals/some firms).
+                    const client = clients.find(c => c.name === currentClientName);
+                    if (client && (client.taxAudit || client.transferPricing)) {
+                         return `31st October ${endYear}`;
+                    } else {
+                         // Default ITR deadline (for non-audited individuals/firms)
+                         return `31st July ${endYear}`;
+                    }
+                }
+                
+                // Tax Audit Report Due Date
+                if (formName === 'Tax Audit Report') {
+                    return `30th September ${endYear}`;
+                }
+
+                // Transfer Pricing Report Due Date
+                if (formName === 'Transfer Pricing Report') {
+                    return `31st October ${endYear}`;
+                }
+            }
+
+
+            // GST Forms (GSTR 1, 3B - Monthly)
+            const [periodName, periodYearStr] = period.split(' ');
+            const year = parseInt(periodYearStr);
+            const monthIndex = MONTHS.indexOf(periodName);
+            
+            let dueMonthIndex = (monthIndex + 1) % 12; 
+            let dueYear = year;
+
+            if (monthIndex === 11) {
+                dueYear = year + 1;
+            }
+
+            const dueMonthName = MONTHS[dueMonthIndex];
+            const dueDay = formName === 'GSTR 1' ? 11 : 20;
+
+            return `${dueDay}th ${dueMonthName} ${dueYear}`;
+        }
+        
+        function formatFilingDate(dateStr) {
+            if (!dateStr) return null;
+            try {
+                const date = new Date(dateStr + 'T00:00:00'); 
+                return date.toLocaleDateString('en-IN', { year: 'numeric', month: 'long', day: 'numeric' });
+            } catch (e) {
+                return dateStr;
+            }
+        }
+        
+        function formatFilingDateShort(dateStr) {
+            if (!dateStr) return 'N/A';
+            try {
+                const date = new Date(dateStr + 'T00:00:00'); 
+                return date.toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' });
+            } catch (e) {
+                return 'Invalid Date';
+            }
+        }
+
+        // --- Header Display Function (Centralized) ---
+        function updateHeaderDisplay(lastFiledDateStr = null) {
+            const trackerContent = document.getElementById('tracker-content');
+            const overviewContent = document.getElementById('overview-content');
+            const overviewTabBtn = document.getElementById('overview-tab-btn');
+            const trackerTabBtn = document.getElementById('tracker-tab-btn');
+            
+            if (currentMainView === 'overview') {
+                 // Hide tracker specific elements when in overview mode
+                 if (trackerContent) trackerContent.classList.add('hidden');
+                 if (overviewContent) overviewContent.classList.remove('hidden');
+                 if (overviewTabBtn) overviewTabBtn.classList.add('active-main-tab');
+                 if (trackerTabBtn) trackerTabBtn.classList.remove('active-main-tab');
+                 return;
+            }
+            
+            // TRACKER VIEW
+            if (trackerContent) trackerContent.classList.remove('hidden');
+            if (overviewContent) overviewContent.classList.add('hidden');
+            if (trackerTabBtn) trackerTabBtn.classList.add('active-main-tab');
+            if (overviewTabBtn) overviewTabBtn.classList.remove('active-main-tab');
+
+
+            const dueDate = calculateDueDate(currentForm, currentPeriod, currentFinancialYear);
+            const filedDateDisplay = lastFiledDateStr 
+                ? `<br><span class="text-lg font-normal text-green-600">Last Filed: ${formatFilingDate(lastFiledDateStr)}</span>`
+                : `<br><span class="text-lg font-normal text-red-500">Not Filed Yet</span>`;
+
+            const titleHTML = `
+                ${currentForm} Filing Dates (${currentPeriod})
+                <br>
+                <span class="text-xl font-normal text-gray-600">Due Date: ${dueDate}</span>
+                ${filedDateDisplay}
+            `;
+
+            const currentFormTitle = document.getElementById('current-form-title');
+            if (currentFormTitle) currentFormTitle.innerHTML = titleHTML;
+            
+            // Update Client Info Display (now including entity type)
+            const currentClient = clients.find(c => c.name === currentClientName);
+            const entityType = currentClient ? currentClient.entityType : 'N/A';
+            
+            // NEW: Update the entity type display only if the client selector is not visible
+            const mainClientTitle = document.getElementById('main-client-title');
+            if (mainClientTitle) {
+                mainClientTitle.innerHTML = 
+                    `${currentClientName} <span class="text-sm font-normal text-gray-500">(${entityType})</span>`;
+            }
+            
+            // VITAL FIX: Update the *main* client selector to reflect the current client
+            const mainSelector = document.getElementById('main-client-selector');
+             if (mainSelector) {
+                 mainSelector.value = currentClientName;
+             }
+        }
+        // --- END Header Display Function ---
+
+        // --- Client Selector Logic ---
+        // Function now handles population for both sidebar and main content selectors
+        function generateClientSelector() {
+            const sidebarSelector = document.getElementById('client-selector');
+            const mainSelector = document.getElementById('main-client-selector');
+            
+            // The overview form selector is now dynamically managed based on overview type
+            // const overviewFormSelector = document.getElementById('overview-form-selector');
+            
+            const selectors = [sidebarSelector, mainSelector].filter(s => s);
+
+            const currentClients = loadClients(); 
+            
+            selectors.forEach(selector => {
+                // Clear existing options, but only if they exist
+                if (selector) {
+                    selector.innerHTML = ''; 
+
+                    if (currentClients.length === 0) {
+                         selector.innerHTML = `<option value="" disabled>No Clients Added</option>`;
+                         currentClientName = '';
+                    } else {
+                        currentClients.forEach(client => {
+                            const option = document.createElement('option');
+                            option.value = client.name;
+                            option.textContent = client.name;
+                            selector.appendChild(option);
+                        });
+                        // Set default selection
+                        selector.value = currentClientName;
+                    }
+                    
+                    // Attach event listener only once, handling multiple listeners gracefully
+                    selector.removeEventListener('change', handleClientChange);
+                    selector.addEventListener('change', handleClientChange);
+                    // Add listener to the main selector if it's separate
+                    if (selector.id === 'main-client-selector') {
+                        selector.removeEventListener('change', handleClientChange);
+                        selector.addEventListener('change', handleClientChange);
+                    }
+                }
+            });
+            
+             // Populate Monthly Form Selector 
+            const monthlyFormSelector = document.getElementById('monthly-form-selector');
+            if (monthlyFormSelector) {
+                // Only populate the monthly GST forms for simplicity in the overview
+                monthlyFormSelector.innerHTML = `
+                    <option value="GSTR 1" selected>GSTR 1 (Monthly)</option>
+                    <option value="GSTR 3B">GSTR 3B (Monthly)</option>
+                `;
+                monthlyFormSelector.removeEventListener('change', handleOverviewFilterChange);
+                monthlyFormSelector.addEventListener('change', handleOverviewFilterChange);
+            }
+            
+            // NOTE: Annual form checkboxes are now hidden/removed since Annual view is removed
+            const annualFormMultiselectContainer = document.getElementById('annual-form-multiselect-container');
+            if (annualFormMultiselectContainer) {
+                 annualFormMultiselectContainer.innerHTML = ''; // Clear checkboxes
+            }
+
+
+            // Ensure the main display text updates if the list is empty/changed
+            updateHeaderDisplay(null);
+        }
+
+
+        function handleClientChange(e) {
+            const newClient = e.target.value;
+            if (newClient === currentClientName) return;
+
+            currentClientName = newClient;
+            
+            // Sync all client selectors to the new value (e.g., update the sidebar if main was changed)
+            document.getElementById('client-selector').value = newClient;
+            const mainSelector = document.getElementById('main-client-selector');
+            if (mainSelector) mainSelector.value = newClient;
+
+
+            generateFYSelector();
+            currentFinancialYear = AVAILABLE_FYS_FULL[0].full;
+            generateMonthlyMenu(currentFinancialYear);
+            
+            const newDefaultPeriod = 'April ' + currentFinancialYear.substring(0, 4);
+            switchForm('GSTR 1', newDefaultPeriod, currentFinancialYear);
+
+            updateHeaderDisplay(null); 
+        }
+        
+        // Dynamic GST Registration Field Functions
+        let addGstRegistrationFieldRef; 
+        
+        // Function to toggle the visibility of the address textarea within a GST row
+        function toggleAddress(button) {
+            const row = button.closest('.gst-reg-row');
+            const addressContainer = row.querySelector('.gst-address-container');
+            const icon = button.querySelector('svg');
+            
+            if (addressContainer.classList.contains('hidden')) {
+                addressContainer.classList.remove('hidden');
+                icon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" />`; // Up arrow
+                button.classList.remove('text-primary-blue');
+                button.classList.add('text-green-600');
+            } else {
+                addressContainer.classList.add('hidden');
+                icon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />`; // Down arrow
+                button.classList.remove('text-green-600');
+                button.classList.add('text-primary-blue');
+            }
+        }
+
+        function setupAddClientModal() {
+            // Function to add a single GST input field (REFACTORED for 3 columns + Address)
+            const addGstRegistrationField = (containerId, initialReg = { full: '', address: '' }) => {
+                const container = document.getElementById(containerId);
+                const newDiv = document.createElement('div');
+                newDiv.className = 'flex flex-col space-y-2 p-3 border border-gray-200 rounded-lg gst-reg-row';
+
+                const initialValue = initialReg.full;
+                const initialAddress = initialReg.address;
+
+                // Parse initialValue (15 digits: XX-XXXXXXXXXX-XXX)
+                let stateCode = initialValue.substring(0, 2);
+                let panValue = initialValue.substring(2, 12);
+                let entityCode = initialValue.substring(12, 15);
+                
+                // Build State Code Dropdown Options HTML
+                const stateOptions = GST_STATE_CODES.map(state => 
+                    `<option value="${state.code}" ${state.code === stateCode ? 'selected' : ''}>${state.code} - ${state.name}</option>`
+                ).join('');
+
+                // Determine initial address button state
+                const isAddressFilled = initialAddress && initialAddress.trim() !== '';
+                const toggleClass = isAddressFilled ? 'text-green-600' : 'text-primary-blue';
+                const hiddenClass = isAddressFilled ? '' : 'hidden';
+
+                newDiv.innerHTML = `
+                    <div class="flex justify-between items-center pb-2 border-b border-gray-100">
+                        <h4 class="text-sm font-semibold text-gray-700">GST Registration</h4>
+                        <button type="button" onclick="this.closest('.gst-reg-row').remove(); window.gstPanSyncs = window.gstPanSyncs.filter(f => f !== this.closest('.gst-reg-row').syncPan);"
+                                class="text-red-500 hover:text-red-700 transition" title="Remove Registration">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                        </button>
+                    </div>
+                    
+                    <div class="grid grid-cols-3 gap-2">
+                        <!-- State Code Dropdown -->
+                        <div>
+                            <label class="block text-xs font-medium text-gray-500 mb-1">State Code (XX)</label>
+                            <select class="gst-state-code-input w-full px-1 py-2 border border-gray-300 rounded-lg text-sm" required>
+                                <option value="" disabled selected>Code</option>
+                                ${stateOptions}
+                            </select>
+                        </div>
+
+                        <!-- PAN (Read-only, linked to main PAN) -->
+                        <div class="col-span-1">
+                            <label class="block text-xs font-medium text-gray-500 mb-1">PAN (10 Digits)</label>
+                            <input type="text" class="gst-pan-input w-full px-1 py-2 border border-gray-300 rounded-lg bg-gray-100 text-sm uppercase" 
+                                value="${panValue}" readonly required minlength="10" maxlength="10">
+                        </div>
+
+                        <!-- Entity Code (3 Digits) -->
+                        <div>
+                            <label class="block text-xs font-medium text-gray-500 mb-1">Enter Last 3 Digits</label>
+                            <input type="text" class="gst-entity-code-input w-full px-1 py-2 border border-gray-300 rounded-lg text-sm uppercase" 
+                                value="${entityCode}" required minlength="3" maxlength="3">
+                        </div>
+                    </div>
+                    
+                    <!-- Address Toggle Button -->
+                    <button type="button" onclick="toggleAddress(this)" class="text-sm font-semibold hover:text-blue-700 transition flex items-center space-x-1 ${toggleClass}">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="${isAddressFilled ? 'M5 15l7-7 7 7' : 'M19 9l-7 7-7-7'}" />
+                        </svg>
+                        <span>Add/View Registered Address</span>
+                    </button>
+
+                    <!-- Hidden Address Textarea -->
+                    <div class="gst-address-container ${hiddenClass} space-y-1 pt-1 border-t border-gray-100">
+                        <label class="block text-xs font-medium text-gray-500">Address for this Registration:</label>
+                        <textarea rows="2" class="gst-address-input w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" placeholder="Enter the registered address for this GSTIN">${initialAddress}</textarea>
+                    </div>
+                `;
+                container.appendChild(newDiv);
+
+                // Setup PAN sync logic for this new field
+                const panInput = document.getElementById('new-pan-number');
+                const gstPanInputs = newDiv.querySelectorAll('.gst-pan-input');
+                
+                // Initial sync
+                if(panInput) {
+                    gstPanInputs.forEach(input => input.value = panInput.value.trim().toUpperCase());
+                }
+                
+                // Sync function for this specific row
+                const syncPan = () => {
+                    if(panInput) {
+                       gstPanInputs.forEach(input => input.value = panInput.value.trim().toUpperCase());
+                    }
+                };
+                
+                // Attach sync function reference to the div itself and the global array
+                newDiv.syncPan = syncPan;
+                window.gstPanSyncs.push(syncPan);
+            };
+            
+            addGstRegistrationFieldRef = addGstRegistrationField;
+
+            // FIX: Check for existence before adding listener
+            const addGstButton = document.getElementById('add-more-gst-btn');
+            if (addGstButton) {
+                addGstButton.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    addGstRegistrationFieldRef('gst-reg-container', { full: '', address: '' }); // Pass empty object for new reg
+                });
+            }
+            
+            generateEntityTypeOptions();
+        }
+        
+        function collectGstRegistrations() {
+            const registrations = [];
+            const rows = document.querySelectorAll('#gst-reg-container .gst-reg-row');
+            
+            rows.forEach(row => {
+                const stateCodeInput = row.querySelector('.gst-state-code-input');
+                const panInput = row.querySelector('.gst-pan-input');
+                const entityCodeInput = row.querySelector('.gst-entity-code-input');
+                const addressInput = row.querySelector('.gst-address-input'); // Get address input
+
+                const stateCode = stateCodeInput ? stateCodeInput.value.trim() : '';
+                const pan = panInput ? panInput.value.trim().toUpperCase() : '';
+                const entityCode = entityCodeInput ? entityCodeInput.value.trim().toUpperCase() : '';
+                const address = addressInput ? addressInput.value.trim() : '';
+                
+                // Only consider valid 15-digit numbers composed of 3 parts
+                if (stateCode.length === 2 && pan.length === 10 && entityCode.length === 3) {
+                    registrations.push({
+                        full: stateCode + pan + entityCode,
+                        address: address
+                    });
+                }
+            });
+            
+            return registrations;
+        }
+
+        function handleAddClientSubmission(e) {
+            e.preventDefault();
+            const errorBox = document.getElementById('modal-error-message');
+            errorBox.classList.add('hidden');
+            errorBox.textContent = ''; 
+
+            const clientNameInput = document.getElementById('new-client-name');
+            const entityTypeSelect = document.getElementById('new-entity-type');
+            const panNumberInput = document.getElementById('new-pan-number');
+            const addressInput = document.getElementById('new-address');
+            const emailInput = document.getElementById('new-email');
+            const mobileInput = document.getElementById('new-mobile');
+            const serverPathInput = document.getElementById('server-data-path'); // ADDED
+
+            const companyAuditCheckbox = document.getElementById('company-audit-checkbox');
+            const taxAuditCheckbox = document.getElementById('tax-audit-checkbox');
+            const itrCheckbox = document.getElementById('itr-checkbox');
+            const transferPricingCheckbox = document.getElementById('transfer-pricing-checkbox'); // ADDED
+            const gstComplianceCheckbox = document.getElementById('gst-compliance-checkbox'); // NEW
+            const rocFilingsCheckbox = document.getElementById('roc-filings-checkbox'); // NEW
+            const tdsReturnsCheckbox = document.getElementById('tds-returns-checkbox'); // ADDED
+
+            const submitButton = document.getElementById('modal-submit-button');
+
+            const isEditMode = submitButton.textContent === 'Save Changes';
+            const originalClientName = clientNameInput.getAttribute('data-original-name');
+            
+            const name = clientNameInput.value.trim();
+            const type = entityTypeSelect.value;
+            const pan = panNumberInput.value.trim().toUpperCase(); 
+            const address = addressInput.value.trim();
+            const emailId = emailInput.value.trim();
+            const mobileNo = mobileInput.value.trim();
+            const serverDataPath = serverPathInput.value.trim(); // ADDED
+
+            const companyAudit = companyAuditCheckbox.checked;
+            const taxAudit = taxAuditCheckbox.checked;
+            const incomeTaxReturn = itrCheckbox.checked;
+            const transferPricing = transferPricingCheckbox.checked; // ADDED
+            const gstCompliance = gstComplianceCheckbox.checked; // NEW
+            const rocFilings = rocFilingsCheckbox.checked; // NEW
+            const tdsReturns = tdsReturnsCheckbox.checked; // ADDED
+            
+            
+            if (!name) { 
+                displayModalError('Please enter a Client Name.'); 
+                return; 
+            }
+            
+            // Validation for unique name when adding or when name changed in edit
+            if (!isEditMode || (isEditMode && originalClientName !== name)) {
+                if (clients.some(c => c.name === name)) {
+                    displayModalError('Client with this name already exists.');
+                    return;
+                }
+            }
+
+            // --- PAN Validation Logic ---
+            if (!pan || pan.length !== 10) { 
+                displayModalError('PAN Number must be 10 characters long.'); 
+                return; 
+            }
+            // MODIFIED: Show error in modal for Corporate PAN check
+            if (type === 'Corporate' && pan.charAt(3) !== 'C') {
+                displayModalError('Corporate Entity Type requires the 4th digit of PAN to be "C".');
+                return;
+            }
+            // --- END PAN Validation Logic ---
+            
+            // --- Mobile No Validation Logic ---
+            if (mobileNo.length !== 10) {
+                displayModalError('Mobile No must be exactly 10 digits.');
+                return;
+            }
+            // --- END Mobile No Validation Logic ---
+            
+            // --- GST Registration Validation Logic ---
+            const gstRegistrations = collectGstRegistrations();
+
+            // Allow submission without GST registrations if zero are entered (some clients may not be registered)
+            
+            // Validation: Ensure the PAN used in GST matches the main PAN
+            const panMismatch = gstRegistrations.some(reg => reg.full.substring(2, 12) !== pan);
+            if (panMismatch) {
+                displayModalError('Error: The PAN embedded in one or more GST numbers does not match the main Client PAN.');
+                return;
+            }
+            // --- END GST Validation Logic ---
+
+
+            const newClientData = { 
+                name, 
+                entityType: type, 
+                panNumber: pan, 
+                address: address, 
+                emailId: emailId, 
+                mobileNo: mobileNo, 
+                gstRegistrations,
+                companyAudit: companyAudit,
+                taxAudit: taxAudit,
+                incomeTaxReturn: incomeTaxReturn,
+                transferPricing: transferPricing, // ADDED
+                gstCompliance: gstCompliance, // NEW
+                rocFilings: rocFilings, // NEW
+                tdsReturns: tdsReturns, // ADDED
+                serverDataPath: serverDataPath, // ADDED
+            };
+            let updatedClients;
+
+            if (isEditMode) {
+                updatedClients = clients.map(c => {
+                    if (c.name === originalClientName) {
+                        return newClientData; 
+                    }
+                    return c;
+                });
+                
+                // If name was changed, rename local storage keys
+                if (originalClientName !== name) {
+                    renameClientHistory(originalClientName, name);
+                    currentClientName = name;
+                }
+                showCustomAlert(`Client "${name}" updated successfully!`);
+
+            } else {
+                updatedClients = [...clients, newClientData];
+                currentClientName = name;
+                showCustomAlert(`Client "${name}" added successfully!`);
+            }
+            
+            // CRITICAL FIX: Ensure saveClients updates both local storage and the global `clients` array
+            saveClients(updatedClients);
+            
+            closeModal('add-client-modal');
+
+            generateClientSelector();
+            document.getElementById('client-selector').value = currentClientName;
+            
+            // VITAL FIX: Re-trigger change handler to refresh sidebar menus based on new client properties
+            handleClientChange({ target: { value: currentClientName } });
+        }
+
+        // Helper to rename Local Storage keys when a client name changes (renamed from renameFilingHistory)
+        function renameClientHistory(oldName, newName) {
+            const keysToRename = [];
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (key && key.startsWith(`${FILING_COLLECTION_NAME}_${oldName}`)) {
+                    keysToRemove.push(key);
+                }
+            }
+            keysToRename.forEach(oldKey => {
+                const newKey = oldKey.replace(`${FILING_COLLECTION_NAME}_${oldName}`, `${FILING_COLLECTION_NAME}_${newName}`);
+                const data = localStorage.getItem(oldKey);
+                localStorage.setItem(newKey, data);
+                localStorage.removeItem(oldKey);
+            });
+        }
+        
+        // --- Modal Control ---
+        
+        // New function to load the form fields for editing
+        function loadClientForEdit(client) {
+            const form = document.getElementById('add-client-form');
+            const deleteButton = document.getElementById('delete-client-btn');
+            const submitButton = document.getElementById('modal-submit-button');
+            const clientNameInput = document.getElementById('new-client-name');
+            const gstContainer = document.getElementById('gst-reg-container');
+            const entityTypeSelect = document.getElementById('new-entity-type');
+            const addButton = document.getElementById('add-new-client-btn-in-modal'); // NEW
+
+            // Clear modal error messages
+            const errorBox = document.getElementById('modal-error-message');
+            if (errorBox) {
+                errorBox.classList.add('hidden');
+                errorBox.textContent = '';
+            }
+
+            // Clear existing sync handlers
+            window.gstPanSyncs = [];
+
+            // Clear dynamic fields
+            gstContainer.innerHTML = '';
+            
+            if (!client) {
+                // --- RESET MODE (ADD NEW CLIENT) ---
+                form.reset();
+                clientNameInput.removeAttribute('data-original-name');
+                document.getElementById('modal-title').textContent = 'Add New Client';
+                submitButton.textContent = 'Add Client'; 
+                submitButton.classList.remove('bg-green-600');
+                submitButton.classList.add('bg-primary-blue');
+                submitButton.disabled = false;
+                deleteButton.style.display = 'none';
+                entityTypeSelect.disabled = false;
+                entityTypeSelect.classList.remove('bg-gray-100');
+                if (addButton) addButton.classList.add('hidden');
+
+                
+                // Reset compliance checkboxes
+                document.getElementById('company-audit-checkbox').checked = false;
+                document.getElementById('tax-audit-checkbox').checked = false;
+                document.getElementById('itr-checkbox').checked = false;
+                document.getElementById('transfer-pricing-checkbox').checked = false; // ADDED
+                document.getElementById('gst-compliance-checkbox').checked = false;
+                document.getElementById('roc-filings-checkbox').checked = false;
+                document.getElementById('tds-returns-checkbox').checked = false; // ADDED
+                document.getElementById('server-data-path').value = ''; // ADDED
+
+                
+                addGstRegistrationFieldRef('gst-reg-container', { full: '', address: '' });
+                return;
+            }
+
+            // --- EDIT MODE POPULATION ---
+            document.getElementById('modal-title').textContent = `Edit Client: ${client.name}`;
+            submitButton.textContent = 'Save Changes';
+            submitButton.classList.remove('bg-primary-blue');
+            submitButton.classList.add('bg-green-600');
+            submitButton.disabled = false;
+            deleteButton.style.display = 'block';
+            if (addButton) addButton.classList.remove('hidden');
+
+
+            // Populate fields
+            clientNameInput.value = client.name;
+            clientNameInput.setAttribute('data-original-name', client.name); // Store original name
+            entityTypeSelect.value = client.entityType;
+            document.getElementById('new-pan-number').value = client.panNumber;
+            document.getElementById('new-address').value = client.address || '';
+            document.getElementById('new-email').value = client.emailId || '';
+            document.getElementById('new-mobile').value = client.mobileNo || '';
+            document.getElementById('server-data-path').value = client.serverDataPath || ''; // ADDED
+
+            // Populate Compliance Checkboxes (using client data or defaulting to false)
+            document.getElementById('company-audit-checkbox').checked = client.companyAudit || false;
+            document.getElementById('tax-audit-checkbox').checked = client.taxAudit || false;
+            document.getElementById('itr-checkbox').checked = client.incomeTaxReturn || false;
+            document.getElementById('transfer-pricing-checkbox').checked = client.transferPricing || false; // ADDED
+            document.getElementById('gst-compliance-checkbox').checked = client.gstCompliance || false; // NEW
+            document.getElementById('roc-filings-checkbox').checked = client.rocFilings || false; // NEW
+            document.getElementById('tds-returns-checkbox').checked = client.tdsReturns || false; // ADDED
+
+
+            // Populate GST registrations
+            if (client.gstRegistrations && client.gstRegistrations.length > 0) {
+                client.gstRegistrations.forEach(reg => addGstRegistrationFieldRef('gst-reg-container', reg));
+            } else {
+                addGstRegistrationFieldRef('gst-reg-container', { full: '', address: '' });
+            }
+            
+            // Set delete button handler for the specific client being edited
+            deleteButton.onclick = (e) => {
+                e.preventDefault();
+                // Instead of using confirm, open the password modal
+                clientToDeleteName = client.name;
+                openPasswordModal(client.name);
+            };
+
+            // Trigger corporate lock check and conditional audit display
+            const updateEntityType = (name) => {
+                const lowerName = name.trim().toLowerCase();
+                const isCorporateSuffix = lowerName.endsWith(' limited') || lowerName.endsWith(' ltd') || lowerName.endsWith(' limited.') || lowerName.endsWith(' ltd.');
+
+                if (isCorporateSuffix) {
+                    entityTypeSelect.disabled = true;
+                    entityTypeSelect.classList.add('bg-gray-100');
+                } else {
+                    entityTypeSelect.disabled = false;
+                    entityTypeSelect.classList.remove('bg-gray-100');
+                    // Reset if corporate was forced but suffix is gone
+                    if (entityTypeSelect.value === 'Corporate' && !isCorporateSuffix) {
+                         entityTypeSelect.value = ENTITY_TYPES[0];
+                    }
+                }
+
+                const companyAuditContainer = document.getElementById('company-audit-container');
+                if (entityTypeSelect.value === 'Corporate') {
+                    companyAuditContainer.style.display = 'block';
+                } else {
+                    companyAuditContainer.style.display = 'none';
+                }
+            };
+            updateEntityType(client.name);
+            
+            // Manually sync PAN fields after population
+            window.gstPanSyncs.forEach(sync => sync());
+        }
+        
+        function handleModalClientSelectionChange(e) {
+            const clientName = e.target.value;
+            // Ensure we get the absolute latest data from storage before finding the client
+            const latestClients = loadClients(); 
+            const latestClient = latestClients.find(c => c.name === clientName);
+            
+            if (latestClient) {
+                // If a client is selected, load it for editing
+                loadClientForEdit(latestClient);
+                document.getElementById('add-client-form').style.display = 'block';
+            } else {
+                // If the "Add New Client" placeholder is selected, switch to Add mode
+                loadClientForEdit(null); 
+                document.getElementById('add-client-form').style.display = 'block';
+            }
+        }
+        
+        // Generic close modal function
+        function closeModal(modalId) {
+             document.getElementById(modalId).classList.remove('open');
+        }
+        // Expose closeModal globally for inline onclick handlers on modals
+        window.closeModal = closeModal;
+
+
+        function openModal() {
+            // CRITICAL FIX: Update the global clients array right before populating the modal selector
+            clients = loadClients(); 
+                
+            const manageSelectionSection = document.getElementById('manage-selection-section');
+            const modalClientSelector = document.getElementById('modal-client-selector');
+            const form = document.getElementById('add-client-form');
+            const addButton = document.getElementById('add-new-client-btn-in-modal'); // NEW
+            
+            // Clear modal error messages
+            const errorBox = document.getElementById('modal-error-message');
+            if (errorBox) {
+                errorBox.classList.add('hidden');
+                errorBox.textContent = '';
+            }
+
+            // --- ALWAYS SHOW SELECTION/SWITCHER ---
+            manageSelectionSection.style.display = 'flex'; // Show client selector + add button wrapper
+            form.style.display = 'block'; // Always show form initially, reset to Add Mode
+
+            // Populate modal client selector with the latest data
+            modalClientSelector.innerHTML = '<option value="" disabled selected>--- Select Client to Edit ---</option>';
+            clients.forEach(client => {
+                const option = document.createElement('option');
+                option.value = client.name;
+                option.textContent = client.name;
+                modalClientSelector.appendChild(option);
+            });
+            modalClientSelector.value = ''; // Ensure nothing is selected initially
+            
+            // Show the Add New button in the selector block
+            if (addButton) addButton.classList.remove('hidden');
+
+            // Reset form state to ADD NEW (default mode)
+            loadClientForEdit(null); 
+            
+            // Add listener for selection change inside modal
+            modalClientSelector.removeEventListener('change', handleModalClientSelectionChange);
+            modalClientSelector.addEventListener('change', handleModalClientSelectionChange);
+
+            // Set up listener for the Add New button inside the modal to switch back to add mode
+            if (addButton) {
+                 addButton.removeEventListener('click', () => loadClientForEdit(null));
+                 addButton.addEventListener('click', () => {
+                     // Clear selection and switch to Add mode
+                     modalClientSelector.value = ''; 
+                     loadClientForEdit(null); 
+                 });
+            }
+
+            document.getElementById('add-client-modal').classList.add('open');
+        }
+        
+        // --- NEW Password Modal Functions ---
+
+        function openPasswordModal(clientName) {
+            document.getElementById('password-client-name').textContent = clientName;
+            document.getElementById('password-input').value = ''; // Clear previous input
+            document.getElementById('password-error-message').classList.add('hidden');
+            document.getElementById('password-modal').classList.add('open');
+            // Ensure main client modal is hidden behind
+            document.getElementById('add-client-modal').classList.remove('open');
+        }
+
+        function closePasswordModal() {
+            closeModal('password-modal');
+            // Re-open the manage client modal
+            document.getElementById('add-client-modal').classList.add('open');
+        }
+
+        function handlePasswordSubmit(e) {
+            e.preventDefault();
+            const passwordInput = document.getElementById('password-input');
+            const errorBox = document.getElementById('password-error-message');
+            
+            if (passwordInput.value === DELETE_PASSWORD) {
+                // Password is correct, proceed with deletion
+                closePasswordModal();
+                // Close the main modal as well
+                closeModal('add-client-modal'); 
+                deleteClient(clientToDeleteName);
+                clientToDeleteName = null;
+            } else {
+                // Password is incorrect
+                errorBox.textContent = 'Incorrect password. Deletion cancelled.';
+                errorBox.classList.remove('hidden');
+                passwordInput.value = ''; // Clear password field
+                setTimeout(() => {
+                    closePasswordModal();
+                    errorBox.classList.add('hidden');
+                    clientToDeleteName = null;
+                }, 2000); // Close after 2 seconds
+            }
+        }
+        
+        // --- END NEW Password Modal Functions ---
+        
+        // --- NEW CLEAR HISTORY CONFIRMATION MODAL FUNCTIONS ---
+        
+        function openClearHistoryConfirmModal(clientName, gstin) {
+            // Update the display text to show the current form and period being cleared
+            document.getElementById('clear-history-form-period').textContent = `${currentForm} (${currentPeriod}) of ${clientName}`;
+            document.getElementById('clear-history-gstin-display').textContent = gstin;
+            
+            // Set the hidden input value for use in handleClearHistoryConfirm
+            document.getElementById('clear-history-gstin-hidden').value = gstin;
+            
+            // Show the modal
+            document.getElementById('clear-history-confirm-modal').classList.add('open');
+        }
+
+        function handleClearHistoryConfirm(e) {
+            e.preventDefault();
+            
+            // Get the GSTIN to clear from the hidden input
+            const gstinToClear = document.getElementById('clear-history-gstin-hidden').value;
+            
+            // Clear the form period, then close the modal
+            closeModal('clear-history-confirm-modal');
+            clearFilingHistory(gstinToClear); // Pass the specific GSTIN to the clearance function
+        }
+        
+        // --- END CLEAR HISTORY CONFIRMATION MODAL FUNCTIONS ---
+        
+        // --- NEW BATCH OPERATIONS MODAL FUNCTIONS ---
+        
+        function openBatchModal() {
+             // Clear previous feedback on open
+             const importFeedback = document.getElementById('import-feedback-message-batch');
+             if (importFeedback) {
+                  importFeedback.classList.add('hidden');
+                  importFeedback.textContent = '';
+                  importFeedback.classList.remove('bg-green-100', 'border-green-400', 'text-green-700');
+                  importFeedback.classList.remove('bg-red-100', 'border-red-400', 'text-red-700');
+             }
+             
+             // Ensure dropdown is reset
+             document.getElementById('export-import-selector').value = '';
+
+             document.getElementById('batch-operations-modal').classList.add('open');
+        }
+        
+        function closeBatchModal() {
+             closeModal('batch-operations-modal');
+        }
+        
+        // --- END BATCH OPERATIONS MODAL FUNCTIONS ---
+
+        function generateEntityTypeOptions() {
+            const selector = document.getElementById('new-entity-type');
+            if (!selector) return; // FIX: Added null check here
+
+            // Prevent duplication if already run
+            if (selector.options.length === 0 || selector.options.length === 1 && selector.options[0].disabled) {
+                // Clear any potential default options
+                selector.innerHTML = ''; 
+                ENTITY_TYPES.forEach(type => {
+                    const option = document.createElement('option');
+                    option.value = type;
+                    option.textContent = type;
+                    selector.appendChild(option);
+                });
+            }
+        }
+
+        function generateMonthSelectorOptions(selectorId) {
+            const selector = document.getElementById(selectorId);
+            if (!selector) return;
+
+            const isDefault = selectorId === 'monthly-month-selector';
+            const today = new Date();
+            let currentMonthIndex = today.getMonth() - 3; 
+            if (currentMonthIndex < 0) currentMonthIndex += 12; 
+            const defaultMonthIndex = (currentMonthIndex === 0) ? 11 : currentMonthIndex - 1; 
+
+            // Clear previous options
+            selector.innerHTML = '';
+            
+            if (selectorId.includes('start')) {
+                selector.innerHTML = `<option value="" disabled selected>From Month</option>`;
+            } else if (selectorId.includes('end')) {
+                 selector.innerHTML = `<option value="" disabled selected>To Month</option>`;
+            } else if (selectorId.includes('monthly-month-selector')) {
+                 // For the monthly view selector, ensure a default month is pre-selected
+                  selector.innerHTML = ``;
+            }
+
+            MONTHS.forEach((month, index) => {
+                const option = document.createElement('option');
+                    option.value = month;
+                    option.textContent = month;
+                    if (isDefault && index === defaultMonthIndex) {
+                        option.selected = true;
+                    }
+                    selector.appendChild(option);
+            });
+        }
+        
+        // FIX: Moved this definition up to avoid ReferenceError
+        function generateMonthSelectorForOverview() {
+            // Updated to use the correct ID for the Monthly selector
+            generateMonthSelectorOptions('monthly-month-selector');
+            generateMonthSelectorOptions('export-start-month');
+            generateMonthSelectorOptions('export-end-month');
+            
+            // Attach event listeners for all relevant selectors
+            document.getElementById('monthly-month-selector').addEventListener('change', handleOverviewFilterChange);
+            document.getElementById('export-start-month').addEventListener('change', checkExportPeriodValidity);
+            document.getElementById('export-end-month').addEventListener('change', checkExportPeriodValidity);
+            
+            // Initial state: disable custom months unless radio is checked
+            checkExportPeriodValidity();
+        }
+
+        function generateFYSelector() {
+            const selector = document.getElementById('fy-selector');
+            const overviewFYSelector = document.getElementById('overview-fy-selector');
+
+            if (selector) {
+                selector.removeEventListener('change', handleFinancialYearChange);
+                selector.innerHTML = '';
+                
+                AVAILABLE_FYS_FULL.forEach(fy => {
+                    const option = document.createElement('option');
+                    option.value = fy.full;
+                    option.textContent = fy.short;
+                    selector.appendChild(option);
+                });
+                selector.value = currentFinancialYear;
+                selector.addEventListener('change', handleFinancialYearChange);
+            }
+            
+             // Populate the overview FY selector as well
+            if (overviewFYSelector) {
+                overviewFYSelector.removeEventListener('change', handleOverviewFilterChange);
+                overviewFYSelector.innerHTML = '';
+                AVAILABLE_FYS_FULL.forEach(fy => {
+                    const option = document.createElement('option');
+                    option.value = fy.full;
+                    option.textContent = fy.short;
+                    overviewFYSelector.appendChild(option);
+                });
+                overviewFYSelector.value = currentFinancialYear; // Sync default
+                overviewFYSelector.addEventListener('change', handleOverviewFilterChange);
+            }
+        }
+        
+        function handleFormLinkClick(e) {
+            e.preventDefault();
+            const formName = e.target.getAttribute('data-form');
+            const period = e.target.getAttribute('data-period');
+            const fy = e.target.getAttribute('data-fy');
+            switchForm(formName, period, fy);
+        }
+
+        function attachFormLinkListeners() {
+            document.querySelectorAll('.gst-form-link').forEach(link => {
+                link.removeEventListener('click', handleFormLinkClick); 
+                link.addEventListener('click', handleFormLinkClick);
+            });
+        }
+        
+        function generateMonthlyMenu(fyFull) {
+            const forms = ['GSTR 1', 'GSTR 3B'];
+            const startYear = parseInt(fyFull.substring(0, 4));
+            const fyEntry = AVAILABLE_FYS_FULL.find(fy => fy.full === fyFull);
+            const fyShort = fyEntry ? fyEntry.short : fyFull;
+            
+            // CRITICAL FIX: Re-load the client list to ensure it's up-to-date with modal changes
+            loadClients();
+            const currentClient = clients.find(c => c.name === currentClientName);
+            const isTaxAudit = currentClient?.taxAudit || false;
+            const isTransferPricing = currentClient?.transferPricing || false;
+            const isITR = currentClient?.incomeTaxReturn || false;
+            const isTDS = currentClient?.tdsReturns || false;
+            const isROC = currentClient?.rocFilings || false; // ADDED ROC CHECK
+
+
+            // --- TDS Return Menu Generation (Q1-Q4) ---
+            const tdsMenuContainer = document.getElementById('tds-returns-menu');
+            const tdsWrapper = document.getElementById('tds-compliance-wrapper');
+            if (tdsMenuContainer) {
+                tdsMenuContainer.innerHTML = ''; 
+                
+                TDS_QUARTERS.forEach(quarter => {
+                    const quarterDiv = document.createElement('div');
+                    const period = `${quarter.name} (${fyFull})`;
+                    const quarterToggleId = `tds-quarter-${quarter.endMonth.toLowerCase()}-months`;
+                    
+                    quarterDiv.innerHTML = `
+                        <button class="month-toggle w-full text-left p-3 rounded-lg text-gray-700 hover:bg-sky-300 transition duration-150 flex justify-between items-center" data-toggle="${quarterToggleId}">
+                            <span><span class="toggle-icon">&#9658;</span> ${quarter.name}</span>
+                        </button>
+                        <div id="${quarterToggleId}" class="ml-4 space-y-1 hidden">
+                            <a href="#" data-form="26Q - Other than Salaries" data-period="${period}" data-fy="${fyFull}" class="gst-form-link menu-item block p-3 rounded-lg text-xs transition duration-150 text-gray-700">26Q - Other than Salaries</a>
+                            <a href="#" data-form="24Q - Salaries" data-period="${period}" data-fy="${fyFull}" class="gst-form-link menu-item block p-3 rounded-lg text-xs transition duration-150 text-gray-700">24Q - Salaries</a>
+                        </div>
+                    `;
+                    tdsMenuContainer.appendChild(quarterDiv);
+                });
+            }
+            // Hide or show the TDS menu based on compliance
+             if (tdsWrapper) {
+                const tdsReturnsToggle = document.querySelector('[data-toggle="tds-returns-menu"]');
+                if (tdsReturnsToggle) {
+                    tdsReturnsToggle.style.display = isTDS ? 'flex' : 'none';
+                }
+             }
+            // --- END TDS Return Menu Generation ---
+
+
+            // --- Income Tax Menu Generation (Annual) ---
+            const itMenuContainer = document.getElementById('income-tax-menu');
+            const annualPeriod = `Annual ${fyFull}`;
+            if (itMenuContainer) {
+                itMenuContainer.innerHTML = ''; 
+                
+                // 1. Tax Audit Report (Conditional on Tax Audit being checked)
+                if (isTaxAudit) {
+                    itMenuContainer.innerHTML += `
+                        <a href="#" data-form="Tax Audit Report" data-period="${annualPeriod}" data-fy="${fyFull}" class="gst-form-link menu-item block p-3 rounded-lg text-gray-700 transition duration-150 hover:bg-sky-300">Tax Audit Report</a>
+                    `;
+                }
+
+                // 2. Transfer Pricing Report (Conditional on Transfer Pricing being checked)
+                if (isTransferPricing) {
+                    itMenuContainer.innerHTML += `
+                        <a href="#" data-form="Transfer Pricing Report" data-period="${annualPeriod}" data-fy="${fyFull}" class="gst-form-link menu-item block p-3 rounded-lg text-gray-700 transition duration-150 hover:bg-sky-300">Transfer Pricing Report</a>
+                    `;
+                }
+
+                // 3. Income Tax Return (Conditional on ITR being checked)
+                if (isITR) {
+                    itMenuContainer.innerHTML += `
+                        <a href="#" data-form="Income Tax Return" data-period="${annualPeriod}" data-fy="${fyFull}" class="gst-form-link menu-item block p-3 rounded-lg text-gray-700 transition duration-150 hover:bg-sky-300">Income Tax Return</a>
+                    `;
+                }
+                
+                // Hide or show the IT menu button based on content
+                const itMenuToggle = document.querySelector('[data-toggle="income-tax-menu"]');
+                if (itMenuToggle) {
+                    itMenuToggle.style.display = (isTaxAudit || isTransferPricing || isITR) ? 'flex' : 'none';
+                }
+            }
+            
+            // Hide or show the main Income Tax Compliance wrapper based on any IT service being applicable
+            if (tdsWrapper) {
+                if (isTDS || isTaxAudit || isTransferPricing || isITR) {
+                    tdsWrapper.classList.remove('hidden');
+                } else {
+                    tdsWrapper.classList.add('hidden');
+                }
+            }
+            
+            // --- ROC Compliance Menu Generation ---
+            const rocMenuContainer = document.getElementById('roc-annual-menu');
+            const rocWrapper = document.getElementById('roc-compliance-wrapper');
+            if (rocMenuContainer) {
+                 rocMenuContainer.innerHTML = '';
+                 if (isROC) {
+                     rocMenuContainer.innerHTML += `
+                         <a href="#" data-form="ROC Annual Return" data-period="${annualPeriod}" data-fy="${fyFull}" class="gst-form-link menu-item block p-3 rounded-lg text-gray-700 transition duration-150 hover:bg-sky-300">ROC Annual Return</a>
+                     `;
+                 }
+                 
+                const rocMenuToggle = document.querySelector('[data-toggle="roc-annual-menu"]');
+                if (rocMenuToggle) {
+                    rocMenuToggle.style.display = isROC ? 'flex' : 'none';
+                }
+            }
+            // Hide or show the main ROC Compliance wrapper
+            if (rocWrapper) {
+                 if (isROC) {
+                     rocWrapper.classList.remove('hidden');
+                 } else {
+                     rocWrapper.classList.add('hidden');
+                 }
+            }
+
+
+            forms.forEach(formName => {
+                const container = document.getElementById(`${formName.toLowerCase().replace(' ', '')}-months`);
+                const toggleButton = document.querySelector(`.month-toggle[data-toggle="${container.id}"] span:first-child`);
+                
+                if (toggleButton) {
+                    toggleButton.innerHTML = `<span class="toggle-icon${container.classList.contains('hidden') ? '' : ' rotated'}">&#9658;</span> ${formName} (FY ${fyShort})`;
+                }
+
+                if (container) {
+                    container.innerHTML = ''; 
+
+                    MONTHS.forEach((month, index) => {
+                        // MODIFIED: Calculate correct period year for Jan, Feb, Mar (index 9, 10, 11)
+                        const periodYear = index >= 9 ? startYear + 1 : startYear; 
+                        const period = `${month} ${periodYear}`;
+                        
+                        const link = document.createElement('a');
+                        link.href = '#';
+                        link.setAttribute('data-form', formName);
+                        link.setAttribute('data-period', period);
+                        link.setAttribute('data-fy', fyFull);
+                        link.className = 'gst-form-link menu-item block p-3 rounded-lg text-xs transition duration-150 text-gray-700';
+                        link.textContent = period;
+                        container.appendChild(link);
+                    });
+                }
+            });
+            
+            attachFormLinkListeners();
+            // Re-attach listeners for all dynamic content
+            setupApplication(); 
+        }
+
+        function handleFinancialYearChange(e) {
+            const newFy = e.target.value;
+            if (newFy === currentFinancialYear) return;
+
+            currentFinancialYear = newFy;
+            
+            generateMonthlyMenu(currentFinancialYear);
+            
+            const newDefaultPeriod = 'April ' + currentFinancialYear.substring(0, 4);
+            // Default to GSTR 1 unless the current form is IT related, then reset to GSTR 1
+            if (currentForm.endsWith('Q') || currentForm.includes('Report') || currentForm.includes('Return')) {
+                 switchForm('GSTR 1', newDefaultPeriod, currentFinancialYear);
+            } else {
+                 switchForm(currentForm, currentPeriod, currentFinancialYear); // Stay on the current form/period
+            }
+            
+            // If in overview mode, refresh the overview table
+            if (currentMainView === 'overview') {
+                 loadComplianceOverview();
+            }
+
+        }
+        
+        function handleOverviewFilterChange() {
+            // Triggered by changes to the FY, Form, or Month selectors in the Overview tab
+            if (currentMainView === 'overview') {
+                loadComplianceOverview();
+            }
+        }
+        
+        function handleOverviewTypeChange(e) {
+            currentOverviewType = e.target.value;
+            
+            // The Annual filters should now always be hidden as Annual is removed
+            document.getElementById('monthly-filters').classList.remove('hidden');
+            document.getElementById('annual-filters').classList.add('hidden');
+            
+            // Trigger data load
+            loadComplianceOverview();
+        }
+
+
+        // --- Application Setup ---
+        document.addEventListener('DOMContentLoaded', () => {
+            // Make toggleAddress available globally for onclick in dynamically generated HTML
+            window.toggleAddress = toggleAddress; 
+            
+            setupAddClientModal();
+
+            generateClientSelector();
+            
+            // Re-load clients here to get the persistent data
+            const initialClients = loadClients();
+            if (initialClients.length > 0) {
+                currentClientName = initialClients[0].name;
+            }
+
+            generateFYSelector();
+            generateMonthlyMenu(currentFinancialYear); 
+            generateMonthSelectorForOverview(); // FIX: generateMonthSelectorForOverview is now correctly defined above this line
+
+            setupApplication();
+            
+            // Attach listener for the new export button
+            document.getElementById('export-final-report-btn').addEventListener('click', () => {
+                 const exportType = document.querySelector('input[name="export-type"]:checked').value;
+                 
+                 let startMonth, endMonth;
+                 
+                 if (exportType === 'full-year') {
+                    // Full year is April to March
+                    startMonth = 'April';
+                    endMonth = 'March';
+                 } else {
+                    // Custom period
+                    startMonth = document.getElementById('export-start-month').value;
+                    endMonth = document.getElementById('export-end-month').value;
+                    
+                    if (!startMonth || !endMonth) {
+                        showCustomAlert("Please select both 'From Month' and 'To Month' for custom export.");
+                        return;
+                    }
+                    if (MONTHS.indexOf(startMonth) > MONTHS.indexOf(endMonth)) {
+                        showCustomAlert("'From Month' must be before or the same as 'To Month' in the financial year cycle.");
+                        return;
+                    }
+                 }
+                 
+                 exportComplianceReport(startMonth, endMonth);
+            });
+            
+            // Attach listener to export type radio buttons
+            document.querySelectorAll('input[name="export-type"]').forEach(radio => {
+                radio.addEventListener('change', toggleCustomPeriodSelectors);
+            });
+            toggleCustomPeriodSelectors(); // Initial call
+            
+            // Initial call to set the correct filter visibility based on default 'Monthly' view
+            const initialOverviewTypeSelector = document.getElementById('overview-type-selector');
+            if (initialOverviewTypeSelector) {
+                 initialOverviewTypeSelector.value = currentOverviewType; // Set default selection ('Monthly')
+                 handleOverviewTypeChange({ target: { value: currentOverviewType } }); // Trigger initial view logic
+            }
+        });
+
+        function toggleCustomPeriodSelectors() {
+            const customSelectors = document.getElementById('custom-period-selectors');
+            const customRadio = document.getElementById('export-type-custom');
+            
+            if (customRadio.checked) {
+                customSelectors.classList.remove('hidden');
+            } else {
+                customSelectors.classList.add('hidden');
+            }
+            
+            // Re-check validity when toggling, just in case
+            checkExportPeriodValidity(); 
+        }
+        
+        function checkExportPeriodValidity() {
+            const customRadio = document.getElementById('export-type-custom');
+            const startMonth = document.getElementById('export-start-month').value;
+            const endMonth = document.getElementById('export-end-month').value;
+            const exportButton = document.getElementById('export-final-report-btn');
+            
+            if (customRadio.checked) {
+                const isValid = startMonth && endMonth && MONTHS.indexOf(startMonth) <= MONTHS.indexOf(endMonth);
+                exportButton.disabled = !isValid;
+                if (!isValid) {
+                    exportButton.textContent = "Select Valid Custom Period";
+                    exportButton.classList.remove('bg-sky-500', 'hover:bg-sky-600');
+                    exportButton.classList.add('bg-gray-400', 'cursor-not-allowed');
+                } else {
+                    exportButton.textContent = "Export Custom Period Report";
+                    exportButton.classList.add('bg-sky-500', 'hover:bg-sky-600');
+                    exportButton.classList.remove('bg-gray-400', 'cursor-not-allowed');
+            }
+            } else {
+                 exportButton.disabled = false;
+                 exportButton.textContent = "Export Full Year (12 Months) Report";
+                 exportButton.classList.add('bg-sky-500', 'hover:bg-sky-600');
+                 exportButton.classList.remove('bg-gray-400', 'cursor-not-allowed');
+            }
+        }
+
+
+        function setupApplication() {
+            // Re-attach listeners for ALL elements with class .month-toggle
+            document.querySelectorAll('.month-toggle').forEach(button => {
+                // Ensure listener is only attached once to dynamically generated elements
+                if (button.dataset.listener === 'true') return; 
+                
+                button.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const targetId = button.getAttribute('data-toggle');
+                    const targetDiv = document.getElementById(targetId);
+                    const icon = button.querySelector('.toggle-icon');
+
+                    if (targetDiv.classList.contains('hidden')) {
+                        targetDiv.classList.remove('hidden');
+                        icon.classList.add('rotated');
+                    } else {
+                        targetDiv.classList.add('hidden');
+                        icon.classList.remove('rotated');
+                    }
+                });
+                button.dataset.listener = 'true'; // Mark as initialized
+            });
+
+            // The date submission form is now used in the Overview tab, so we move 
+            // the submission logic attachment to where the table is rendered, but keep the core function available.
+            // Removed previous listener attachment here.
+            
+            // NOTE: Clear history button removed from tracker, handled in overview table.
+            
+            // Set up main content switch buttons
+            document.getElementById('tracker-tab-btn').addEventListener('click', () => {
+                currentMainView = 'tracker';
+                // Since tracker is mostly redundant now, just show a message or redirect to overview
+                showCustomAlert("Filing Tracker functionality has been absorbed by the Compliance Overview table.");
+            });
+             document.getElementById('overview-tab-btn').addEventListener('click', () => {
+                currentMainView = 'overview';
+                loadComplianceOverview();
+            });
+            
+            // New Listener for Overview Type Switch
+            document.getElementById('overview-type-selector').addEventListener('change', handleOverviewTypeChange);
+
+
+            // MODIFIED: Merged buttons point to the same openModal function
+            document.getElementById('manage-clients-btn').addEventListener('click', openModal);
+            
+            // FIX: Add listener for the BATCH OPERATIONS button
+            const batchButton = document.getElementById('batch-operations-btn');
+            if (batchButton) {
+                batchButton.removeEventListener('click', openBatchModal);
+                batchButton.addEventListener('click', openBatchModal);
+            }
+            
+            // Main modal close listeners
+            document.getElementById('close-modal-btn').addEventListener('click', () => closeModal('add-client-modal'));
+            document.getElementById('add-client-form').addEventListener('submit', handleAddClientSubmission);
+            
+            // Password modal listener
+            document.getElementById('password-form').addEventListener('submit', handlePasswordSubmit);
+            document.getElementById('password-cancel-btn').addEventListener('click', closePasswordModal);
+            
+            // NEW: Clear History Confirmation listener
+            document.getElementById('clear-history-form').addEventListener('submit', handleClearHistoryConfirm);
+            
+            // NEW: Batch Modal listeners
+            document.getElementById('close-batch-modal-btn').addEventListener('click', closeBatchModal);
+            
+            // FIX: Ensure batch listeners are attached here
+            const exportImportSelector = document.getElementById('export-import-selector');
+            const importFileInput = document.getElementById('import-file-input');
+            
+            if(exportImportSelector) {
+                 // Remove existing listener before adding a new one to prevent duplication
+                 exportImportSelector.removeEventListener('change', handleExportImportSelection);
+                 exportImportSelector.addEventListener('change', handleExportImportSelection);
+            }
+            if(importFileInput) {
+                 // Remove existing listener before adding a new one to prevent duplication
+                 importFileInput.removeEventListener('change', handleClientDataImport);
+                 importFileInput.addEventListener('change', handleClientDataImport);
+            }
+            
+            // --- FIX FOR TYPE ERROR: Move required element listeners here from setupAddClientModal ---
+            const clientNameInput = document.getElementById('new-client-name');
+            const entityTypeSelect = document.getElementById('new-entity-type');
+            const panNumberInput = document.getElementById('new-pan-number');
+            const companyAuditContainer = document.getElementById('company-audit-container');
+
+            if (clientNameInput && entityTypeSelect && panNumberInput && companyAuditContainer) {
+                 const updateEntityType = (name, type) => {
+                    const lowerName = name.trim().toLowerCase();
+                    const isCorporateSuffix = lowerName.endsWith(' limited') || lowerName.endsWith(' ltd') || lowerName.endsWith(' limited.') || lowerName.endsWith(' ltd.');
+
+                    if (isCorporateSuffix) {
+                        entityTypeSelect.value = 'Corporate';
+                        entityTypeSelect.disabled = true;
+                        entityTypeSelect.classList.add('bg-gray-100');
+                    } else {
+                        entityTypeSelect.disabled = false;
+                        entityTypeSelect.classList.remove('bg-gray-100');
+                        if (entityTypeSelect.value === 'Corporate' && !isCorporateSuffix) {
+                             entityTypeSelect.value = ENTITY_TYPES[0];
+                        }
+                    }
+                    
+                    if (type === 'Corporate') {
+                        companyAuditContainer.style.display = 'block';
+                    } else {
+                        companyAuditContainer.style.display = 'none';
+                    }
+                };
+
+                // Listener to update Entity Type lock based on name
+                clientNameInput.addEventListener('input', (e) => updateEntityType(e.target.value, entityTypeSelect.value));
+                // Listener to update Entity Type lock based on selection
+                entityTypeSelect.addEventListener('change', (e) => updateEntityType(clientNameInput.value, e.target.value)); 
+
+                // Listener to update all GST PAN fields when the main PAN changes
+                panNumberInput.addEventListener('input', (e) => {
+                    const panValue = e.target.value.trim().toUpperCase();
+                    e.target.value = panValue;
+                    window.gstPanSyncs.forEach(sync => sync());
+                });
+
+                // Initial run for default state
+                updateEntityType(clientNameInput.value, entityTypeSelect.value);
+            }
+            // --- END FIX FOR TYPE ERROR ---
+            
+            // --- NEW: Modal Dismissal Logic (Main Modal) ---
+            const modal = document.getElementById('add-client-modal');
+            const passwordModal = document.getElementById('password-modal');
+            const batchModal = document.getElementById('batch-operations-modal'); // NEW
+            const confirmModal = document.getElementById('clear-history-confirm-modal'); // NEW
+
+            
+            // 1. Close modal on backdrop click
+            modal.addEventListener('click', (e) => {
+                if (e.target.id === 'add-client-modal') {
+                    closeModal('add-client-modal');
+                }
+            });
+            passwordModal.addEventListener('click', (e) => {
+                if (e.target.id === 'password-modal') {
+                    closePasswordModal();
+                }
+            });
+            batchModal.addEventListener('click', (e) => { // NEW
+                if (e.target.id === 'batch-operations-modal') {
+                    closeBatchModal();
+                }
+            });
+            confirmModal.addEventListener('click', (e) => { // NEW
+                if (e.target.id === 'clear-history-confirm-modal') {
+                    closeModal('clear-history-confirm-modal');
+                }
+            });
+
+
+            // 2. Close modal on Escape key press (Handles all modals)
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    if (passwordModal.classList.contains('open')) {
+                         closePasswordModal(); 
+                    } else if (confirmModal.classList.contains('open')) {
+                         closeModal('clear-history-confirm-modal');
+                    } else if (batchModal.classList.contains('open')) { // Prioritize closing batch modal
+                         closeBatchModal();
+                    } else if (modal.classList.contains('open')) {
+                        closeModal('add-client-modal');
+                    }
+                }
+            });
+            // --- END NEW: Modal Dismissal Logic ---
+
+            // Initial load based on the new default state
+            if (currentMainView === 'overview') {
+                loadComplianceOverview();
+            } else if (currentClientName) {
+                // If starting in tracker mode, ensure the view updates correctly
+                updateHeaderDisplay(null); 
+            } else {
+                document.getElementById('main-content-area').innerHTML = `
+                    <div class="p-8 text-center bg-white rounded-xl shadow-lg mt-10">
+                        <h2 class="text-2xl font-bold text-primary-blue mb-4">Welcome to Office Data Management</h2>
+                        <p class="text-gray-600 mb-6">Please add your first client using the "Manage Clients" button in the sidebar to begin tracking GST filing dates.</p>
+                        <button onclick="document.getElementById('manage-clients-btn').click()" class="px-6 py-2 bg-primary-blue text-white rounded-lg hover:bg-blue-700 transition">Manage Clients Now</button>
+                    </div>
+                `;
+            }
+            
+            // Attach initial filter listeners only if elements exist (relevant for monthly mode only, 
+            // but these selectors are present in the HTML template initially before the overview is loaded)
+            const clientFilter = document.getElementById('client-name-filter');
+            const dateFilter = document.getElementById('filing-date-filter');
+            const statusFilter = document.getElementById('status-filter');
+
+            if (clientFilter) clientFilter.addEventListener('input', filterComplianceData);
+            if (dateFilter) dateFilter.addEventListener('input', filterComplianceData);
+            if (statusFilter) statusFilter.addEventListener('change', filterComplianceData);
+        }
+
+        // --- NEW: Handle inline date submission from the table ---
+        function handleDateChange(event) {
+            const input = event.target;
+            const filingDate = input.value;
+            
+            // Extract metadata stored in data attributes of the input field
+            const clientName = input.dataset.clientName;
+            const gstin = input.dataset.gstin;
+            const formName = document.getElementById('monthly-form-selector').value;
+            const monthFilter = document.getElementById('monthly-month-selector').value;
+            const fyFilter = document.getElementById('overview-fy-selector').value;
+            
+            const startYear = parseInt(fyFilter.substring(0, 4));
+            const monthIndex = MONTHS.indexOf(monthFilter);
+            const periodYear = monthIndex >= 9 ? startYear + 1 : startYear; 
+            const singlePeriod = `${monthFilter} ${periodYear}`;
+
+
+            if (!filingDate) {
+                showCustomAlert('Please select a date.');
+                return;
+            }
+
+            const payload = {
+                clientName: clientName, 
+                formName: formName,
+                filingPeriod: singlePeriod, 
+                filingDate: filingDate,
+                financialYear: fyFilter, 
+                gstin: gstin,
+                timestamp: Date.now(), 
+            };
+
+            try {
+                saveLocalRecord(payload);
+                showCustomAlert(`Filing date ${filingDate} saved successfully for ${clientName} (${gstin})!`);
+                // Re-render the overview table to update the status column immediately
+                loadComplianceOverview(); 
+
+            } catch (error) {
+                console.error("Error adding document to localStorage:", error);
+                displayErrorMessage(`Failed to save filing date to local storage.`);
+            }
+        }
+        // Expose handleDateChange globally for use in dynamically injected HTML
+        window.handleDateChange = handleDateChange;
+        
+        // --- NEW: Handle inline clear date click ---
+        function handleClearClick(clientName, gstin) {
+             const formName = document.getElementById('monthly-form-selector').value;
+             const monthFilter = document.getElementById('monthly-month-selector').value;
+             const fyFilter = document.getElementById('overview-fy-selector').value;
+             
+             const startYear = parseInt(fyFilter.substring(0, 4));
+             const monthIndex = MONTHS.indexOf(monthFilter);
+             const periodYear = monthIndex >= 9 ? startYear + 1 : startYear; 
+             const singlePeriod = `${monthFilter} ${periodYear}`;
+
+             // Set global state for confirmation modal
+             window.currentForm = formName; 
+             window.currentPeriod = singlePeriod;
+             window.currentClientName = clientName; 
+             
+             openClearHistoryConfirmModal(clientName, gstin);
+        }
+        // Expose handleClearClick globally
+        window.handleClearClick = handleClearClick;
+        // --- END NEW FUNCTIONALITY ---
+
+
+        // Helper function to display errors inside the modal
+        function displayModalError(message) {
+            const errorBox = document.getElementById('modal-error-message');
+            errorBox.textContent = message;
+            errorBox.classList.remove('hidden');
+        }
+        
+        // NEW Helper function to display import feedback inside the modal (targets the batch modal now)
+        function displayImportFeedback(message, isError = false) {
+             const feedbackBox = document.getElementById('import-feedback-message-batch');
+             
+             // Hide regular modal error box if showing feedback
+             document.getElementById('modal-error-message').classList.add('hidden');
+             
+             feedbackBox.textContent = message;
+             feedbackBox.classList.remove('hidden', 'bg-green-100', 'border-green-400', 'text-green-700', 'bg-red-100', 'border-red-400', 'text-red-700');
+             
+             if (isError) {
+                  feedbackBox.classList.add('bg-red-100', 'border-red-400', 'text-red-700');
+             } else {
+                  feedbackBox.classList.add('bg-green-100', 'border-green-400', 'text-green-700');
+             }
+             
+             // Auto-hide feedback after a few seconds
+             setTimeout(() => {
+                 feedbackBox.classList.add('hidden');
+             }, 5000);
+        }
+
+
+        function switchForm(formName, period, fy) {
+            currentForm = formName;
+            currentPeriod = period;
+            currentFinancialYear = fy;
+            // When selecting a form from the menu, we should usually go to the overview tab now
+            currentMainView = 'overview'; 
+            
+            // Re-select the correct form/month for the overview filters
+            const monthlyFormSelector = document.getElementById('monthly-form-selector');
+            if (monthlyFormSelector) monthlyFormSelector.value = formName;
+            
+            const monthFilter = period.split(' ')[0];
+            const monthlyMonthSelector = document.getElementById('monthly-month-selector');
+            if (monthlyMonthSelector) monthlyMonthSelector.value = monthFilter;
+
+
+            // loadComplianceOverview handles the display logic for the overview tab
+            loadComplianceOverview(); 
+        }
+
+
+        function displayErrorMessage(message) {
+            const errorBox = document.getElementById('error-message-box');
+            errorBox.textContent = message;
+            errorBox.classList.remove('hidden');
+            errorBox.classList.remove('bg-yellow-100', 'border-yellow-400', 'text-yellow-700');
+            errorBox.classList.add('bg-red-100', 'border-red-400', 'text-red-700');
+            errorBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        
+        function showCustomAlert(message) {
+            const errorBox = document.getElementById('error-message-box');
+            errorBox.textContent = message;
+            errorBox.classList.remove('hidden');
+            errorBox.classList.remove('bg-red-100', 'border-red-400', 'text-red-700');
+            errorBox.classList.add('bg-yellow-100', 'border-yellow-400', 'text-yellow-700');
+            setTimeout(() => {
+                errorBox.classList.add('hidden');
+                errorBox.classList.remove('bg-yellow-100', 'border-yellow-400', 'text-yellow-700');
+                errorBox.classList.add('bg-red-100', 'border-red-400', 'text-red-700');
+            }, 4000);
+        }
+
+        // --- GEMINI API DYNAMIC DUE DATE FETCH ---
+        async function getDynamicGstDueDate(formName, period) {
+             const apiKey = "";
+             const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+             
+             // --- Caching Logic Start ---
+             const cacheKey = `${DUE_DATE_LS_KEY}_${formName}_${period}`;
+             const cachedData = localStorage.getItem(cacheKey);
+             if (cachedData) {
+                 const { date, timestamp } = JSON.parse(cachedData);
+                 // Cache valid for 24 hours (86400000 ms)
+                 if (Date.now() - timestamp < 86400000) {
+                     return date; // Return instantly from cache
+                 }
+                 // If expired, proceed to fetch
+             }
+             // --- Caching Logic End ---
+             
+             // Extract month and year from period (e.g., "April 2025")
+             const [month, year] = period.split(' ');
+             
+             const userQuery = `What is the current official GST filing due date for ${formName} for the period ${month} ${year}? State the date clearly in DDth/DDst Month YYYY format. If there are different dates for different turnover types, provide the most common one, or state that multiple dates apply. Only respond with the date information.`;
+             
+             const payload = {
+                 contents: [{ parts: [{ text: userQuery }] }],
+                 tools: [{ "google_search": {} }],
+                 systemInstruction: {
+                     parts: [{ text: "You are a concise financial data extraction assistant. When asked for a GST due date, find the most official and current date using Google Search grounding. Output ONLY the resulting date string, formatted as 'DDth Month YYYY' (or 'DDst Month YYYY')." }]
+                 },
+             };
+
+             const MAX_RETRIES = 3;
+             for (let i = 0; i < MAX_RETRIES; i++) {
+                 try {
+                     const response = await fetch(apiUrl, {
+                         method: 'POST',
+                         headers: { 'Content-Type': 'application/json' },
+                         body: JSON.stringify(payload)
+                     });
+                     
+                     if (response.ok) {
+                         const result = await response.json();
+                         const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                         
+                         if (text && text.trim().length > 0) {
+                             const fetchedDate = text.trim().replace(/^"|"$/g, '');
+                             
+                             // Cache the new result
+                             localStorage.setItem(cacheKey, JSON.stringify({ date: fetchedDate, timestamp: Date.now() }));
+                             
+                             return fetchedDate; 
+                         }
+                     }
+                 } catch (error) {
+                     console.error(`Gemini API call failed (Attempt ${i + 1}):`, error);
+                 }
+                 
+                 // Exponential backoff
+                 await new Promise(resolve => setTimeout(resolve, Math.pow(2, i) * 1000));
+             }
+
+             // Fallback to static calculation if API fails
+             console.warn("Dynamic GST due date fetch failed. Falling back to static calculation.");
+             return calculateDueDate(formName, period, document.getElementById('overview-fy-selector').value);
+         }
+
+        // --- Helper function to aggregate data for the Monthly Overview, supporting multiple GSTINs ---
+        function loadMonthlyComplianceData(fyFilter, formFilter, monthFilter) {
+            const startYear = parseInt(fyFilter.substring(0, 4));
+            const monthIndex = MONTHS.indexOf(monthFilter);
+            // MODIFIED: Calculate periodYear correctly for Jan, Feb, Mar (index 9, 10, 11)
+            const periodYear = monthIndex >= 9 ? startYear + 1 : startYear; 
+            const singlePeriod = `${monthFilter} ${periodYear}`;
+            
+            let tempComplianceData = [];
+            
+            clients.forEach((client, clientIndex) => {
+                // If GST compliance is not enabled, skip to the next client
+                if (!client.gstCompliance) return;
+                
+                // If GST compliance is enabled but no GSTINs are registered, still include a row (or skip if strictly filtering)
+                if (!client.gstRegistrations || client.gstRegistrations.length === 0) {
+                     // If no GSTINs, we treat it as one default item for tracking if required, 
+                     // but for the purpose of GST forms (GSTR 1/3B), we only track registered GSTINs.
+                     return; 
+                }
+
+                client.gstRegistrations.forEach((registration, regIndex) => {
+                    const gstin = registration.full;
+                    
+                    const records = getLocalRecords(client.name, formFilter, singlePeriod, gstin); 
+                    
+                    let filingDateDisplay = 'N/A';
+                    let rawFilingDate = null;
+                    let statusText = 'Pending';
+                    
+                    if (records.length > 0) {
+                        const sortedRecords = records.sort((a, b) => b.timestamp - a.timestamp);
+                        rawFilingDate = sortedRecords[0].filingDate;
+                        filingDateDisplay = formatFilingDateShort(rawFilingDate);
+                        statusText = 'Filed';
+                    }
+                    
+                    tempComplianceData.push({
+                        id: `${clientIndex}-${regIndex}`, // Unique ID for keying/filtering
+                        clientName: client.name,
+                        gstin: gstin,
+                        filingDateDisplay: filingDateDisplay,
+                        rawFilingDate: rawFilingDate, // Store raw date for input default value
+                        status: statusText
+                    });
+                });
+            });
+            
+            return tempComplianceData;
+        }
+
+        
+        async function loadComplianceOverview() {
+             // 1. Ensure view is set to overview and update display
+            currentMainView = 'overview';
+            updateHeaderDisplay(); 
+            
+            // 2. Get filters from the overview panel
+            const overviewType = document.getElementById('overview-type-selector').value;
+            currentOverviewType = overviewType;
+            const fyFilter = document.getElementById('overview-fy-selector').value;
+            const formFilter = document.getElementById('monthly-form-selector').value;
+            const monthFilter = document.getElementById('monthly-month-selector').value; 
+            
+            // Always show monthly filters now
+            document.getElementById('filter-section').classList.remove('hidden');
+
+            // Reset filter state 
+            currentFilters = { clientName: '', filingDate: '', status: 'All' };
+            const clientFilter = document.getElementById('client-name-filter');
+            const dateFilter = document.getElementById('filing-date-filter');
+            const statusFilter = document.getElementById('status-filter');
+            
+            // Reset filter values
+            if (clientFilter) clientFilter.value = '';
+            if (dateFilter) dateFilter.value = '';
+            if (statusFilter) statusFilter.value = 'All';
+
+
+            if (!clients.filter(c => c.gstCompliance && c.gstRegistrations && c.gstRegistrations.length > 0).length) {
+                document.getElementById('overview-table-body').innerHTML = `<tr><td colspan="3" class="p-4 text-center text-gray-500">No GST-enabled clients with registrations to display.</td></tr>`;
+                document.getElementById('total-outstanding-header').innerHTML = `<span class="text-base text-green-500 mr-1">&#10003;</span> Pending: 0`;
+                document.getElementById('overview-title').textContent = `${formFilter} - (Select Month)`; // MODIFIED TITLE
+                document.getElementById('filter-section').classList.remove('annual-matrix-container'); // Ensure non-matrix look
+                return;
+            }
+
+            // --- MONTHLY VIEW LOGIC ---
+            
+            complianceData = loadMonthlyComplianceData(fyFilter, formFilter, monthFilter);
+            
+            const pendingClientCount = complianceData.filter(item => item.status === 'Pending').length; 
+            
+            // Recalculate singlePeriod to use the correct year (which happens inside loadMonthlyComplianceData now)
+            const startYear = parseInt(fyFilter.substring(0, 4));
+            const monthIndex = MONTHS.indexOf(monthFilter);
+            const periodYear = monthIndex >= 9 ? startYear + 1 : startYear; 
+            const singlePeriod = `${monthFilter} ${periodYear}`;
+            
+            // 3. Dynamic Due Date Fetch (Async)
+            document.getElementById('overview-title').innerHTML = `
+                ${formFilter} - (${singlePeriod}) 
+                <div class="text-lg font-normal text-gray-500 mt-1">Due Date - Fetching...</div>
+            `;
+
+            const dueDate = await getDynamicGstDueDate(formFilter, singlePeriod);
+
+            // --- DATE COMPARISON LOGIC ---
+            let dueDateClass = "text-primary-blue"; // Default color
+            
+            // Attempt to parse the date string (e.g., "20th May 2025")
+            // We strip ordinal suffixes (th, st, nd, rd) before creating a Date object.
+            const dateStrClean = dueDate.replace(/(st|nd|rd|th)/, '').trim();
+            
+            try {
+                 // Use Date.parse() for robustness, then create a Date object
+                 const parsedTime = Date.parse(dateStrClean);
+                 if (!isNaN(parsedTime)) {
+                     const dueDateParsed = new Date(parsedTime);
+                     const today = new Date();
+                     // Zero out time components for fair comparison
+                     today.setHours(0, 0, 0, 0);
+                     dueDateParsed.setHours(0, 0, 0, 0);
+                     
+                     // Check if due date is in the past
+                     if (dueDateParsed < today) {
+                         dueDateClass = "text-red-600";
+                     } else {
+                         dueDateClass = "text-green-600";
+                     }
+                 }
+            } catch (e) {
+                 console.error("Error parsing dynamic due date:", e);
+                 // Keep default class if parsing fails
+            }
+
+            // 4. Update Header with Due Date (New line, 2 font units smaller, color coded)
+            // Main title is 2xl. Due date is xl (2 units smaller).
+            document.getElementById('overview-title').innerHTML = `
+                <span class="text-2xl font-bold text-gray-800">${formFilter} - (${singlePeriod})</span>
+                <div class="text-xl font-medium ${dueDateClass} mt-1">
+                    Due Date - ${dueDate}
+                </div>
+            `;
+            
+            const totalOutstandingHeader = document.getElementById('total-outstanding-header');
+            const icon = pendingClientCount > 0 
+                ? `<img src="${PENDING_ICON_URL}" alt="Pending Icon" class="inline-block mr-1 h-5 w-5 align-middle">`
+                : `<span class="text-base text-green-500 mr-1">&#10003;</span>`;
+                
+            totalOutstandingHeader.innerHTML = `${icon} Pending: ${pendingClientCount}`;
+            totalOutstandingHeader.classList.toggle('text-red-600', pendingClientCount > 0);
+            totalOutstandingHeader.classList.toggle('bg-red-100', pendingClientCount > 0);
+            totalOutstandingHeader.classList.toggle('text-green-600', pendingClientCount === 0);
+            totalOutstandingHeader.classList.toggle('bg-green-50', pendingClientCount === 0);
+
+
+            renderMonthlyComplianceTable(complianceData);
+        }
+        
+        // Removed filterComplianceData and renderComplianceTable as they were specific to the old Monthly view
+        // The Monthly view now uses dedicated functions, and Annual view uses its own dedicated rendering.
+        
+        function filterComplianceData() {
+            // Only applicable to Monthly View
+            if (currentOverviewType !== 'Monthly') return; 
+            
+            // Update filter state
+            const clientFilterInput = document.getElementById('client-name-filter');
+            const dateFilterInput = document.getElementById('filing-date-filter');
+            const statusFilterInput = document.getElementById('status-filter');
+
+            if (!clientFilterInput || !dateFilterInput || !statusFilterInput) return;
+
+            currentFilters.clientName = clientFilterInput.value.toLowerCase();
+            currentFilters.filingDate = dateFilterInput.value.toLowerCase();
+            currentFilters.status = statusFilterInput.value;
+            
+            const filteredData = complianceData.filter(item => {
+                // Search now includes client name OR GSTIN
+                const nameOrGstinMatch = item.clientName.toLowerCase().includes(currentFilters.clientName) || item.gstin.toLowerCase().includes(currentFilters.clientName);
+                const dateMatch = item.filingDateDisplay.toLowerCase().includes(currentFilters.filingDate);
+                
+                let statusMatch = true;
+                if (currentFilters.status !== 'All') {
+                    statusMatch = item.status === currentFilters.status;
+                }
+                
+                return nameOrGstinMatch && dateMatch && statusMatch;
+            });
+            
+            renderMonthlyComplianceTable(filteredData);
+        }
+
+        function renderMonthlyComplianceTable(data) {
+            const overviewTableHead = document.getElementById('overview-table-head');
+            const overviewTableBody = document.getElementById('overview-table-body');
+            let tableHTML = '';
+            
+            // Ensure the main table wrapper does not have horizontal overflow for this view
+            document.getElementById('filter-section').classList.remove('annual-matrix-container');
+            // Ensure table width is auto/full for monthly view
+            document.querySelector('#filter-section table').style.minWidth = `100%`;
+
+
+            if (data.length === 0) {
+                 overviewTableBody.innerHTML = `<tr><td colspan="3" class="p-4 text-center text-gray-500">No clients match the current filters.</td></tr>`;
+                 return;
+            }
+            
+            // Re-render table head for Monthly View, splitting header text and search inputs into two rows
+            overviewTableHead.innerHTML = `
+                <!-- Row 1: Column Headers -->
+                <tr class="bg-primary-blue text-white">
+                    <th scope="col" class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider w-1/3 rounded-tl-xl">
+                        Client Name (GSTIN)
+                    </th>
+                    <th scope="col" class="px-4 py-3 text-center text-xs font-medium uppercase tracking-wider w-1/3">
+                        Filing Date
+                    </th>
+                    <th scope="col" class="px-4 py-3 text-center text-xs font-medium uppercase tracking-wider w-1/3 rounded-tr-xl">
+                        Status
+                    </th>
+                </tr>
+                <!-- Row 2: Search Inputs (New row with contrasting background) -->
+                <tr class="filter-row">
+                    <th class="px-4 py-1 text-center text-xs font-medium uppercase tracking-wider">
+                        <input type="text" id="client-name-filter" placeholder="Search name/GSTIN..." class="filter-input text-gray-800" />
+                    </th>
+                    <th class="px-4 py-1 text-center text-xs font-medium uppercase tracking-wider">
+                        <input type="text" id="filing-date-filter" placeholder="Search date..." class="filter-input text-gray-800" />
+                    </th>
+                    <th scope="col" class="px-4 py-1 text-center text-xs font-medium uppercase tracking-wider">
+                        <select id="status-filter" class="filter-select text-gray-800">
+                            <option value="All">All</option>
+                            <option value="Filed">Filed</option>
+                            <option value="Pending">Pending</option>
+                        </select>
+                    </th>
+                </tr>
+            `;
+            // Ensure listeners are re-attached to the newly created elements
+            document.getElementById('client-name-filter').addEventListener('input', filterComplianceData);
+            document.getElementById('filing-date-filter').addEventListener('input', filterComplianceData);
+            document.getElementById('status-filter').addEventListener('change', filterComplianceData);
+            
+            
+            let slNo = 1;
+            data.forEach(item => {
+                const isPending = item.status === 'Pending';
+                
+                const statusColor = isPending ? 'bg-red-100 text-red-800 font-medium' : 'bg-green-50 text-green-800 font-medium';
+                
+                // Status Badge Content
+                const statusContent = isPending
+                    ? `<img src="${PENDING_ICON_URL}" onerror="this.onerror=null; this.src='data:image/svg+xml;utf8,<svg xmlns=\\'http://www.w3.org/2000/svg\\' viewBox=\\'0 0 24 24\\' fill=\\'none\\' stroke=\\'#EF4444\\' stroke-width=\\'2\\'><circle cx=\\'12\\' cy=\\'12\\' r=\\'10\\'/><path d=\\'M12 8v4\\'/><path d=\\'M12 16h.01\\'/></svg>'" alt="Pending Icon" class="inline-block mr-1 h-5 w-5 align-middle"> Pending`
+                    : `<img src="${CHECKMARK_URL}" onerror="this.onerror=null; this.src='data:image/svg+xml;utf8,<svg xmlns=\\'http://www.w3.org/2000/svg\\' viewBox=\\'0 0 24 24\\' fill=\\'none\\' stroke=\\'#10B981\\' stroke-width=\\'3\\'><path d=\\'M5 13l4 4L19 7\\'/></svg>'" alt="Filed Checkmark" class="inline-block mr-1 h-5 w-5 align-middle">Filed`;
+                
+                // Filing Date Cell Content (Dynamic based on status)
+                let filingDateCellContent;
+
+                if (isPending) {
+                     // If Pending, show a date input field
+                     filingDateCellContent = `
+                        <input type="date" 
+                               onchange="handleDateChange(event)" 
+                               data-client-name="${item.clientName}"
+                               data-gstin="${item.gstin}"
+                               value="${item.rawFilingDate || ''}"
+                               class="date-input-cell">
+                     `;
+                } else {
+                     // If Filed, show the date and the Clear 'X' button
+                     filingDateCellContent = `
+                        <div class="flex items-center justify-center space-x-1">
+                            <span class="text-green-700 font-medium whitespace-nowrap">${item.filingDateDisplay}</span>
+                            <button type="button" 
+                                    onclick="handleClearClick('${item.clientName}', '${item.gstin}')"
+                                    class="clear-date-btn"
+                                    title="Clear Filing Date for ${item.gstin}">
+                                &times;
+                            </button>
+                        </div>
+                     `;
+                }
+
+
+                tableHTML += `
+                    <tr class="border-b hover:bg-sky-50 transition duration-150 ${isPending ? 'border-red-300' : 'border-gray-200'}">
+                        <!-- Client Name (now includes GSTIN on a sub-row) -->
+                        <td class="p-4 text-left font-semibold text-primary-blue w-1/3">
+                            <div>${slNo++}. ${item.clientName}</div>
+                            <div class="text-xs font-normal text-gray-500 mt-0.5">${item.gstin}</div>
+                        </td>
+                        
+                        <!-- Filing Date (Interactive) -->
+                        <td class="p-4 text-center w-1/3 date-input-cell">
+                           ${filingDateCellContent}
+                        </td>
+                        
+                        <!-- Status Column: TD alignment remains text-center -->
+                        <td class="p-4 text-center w-1/3"> 
+                            <span class="inline-flex items-center justify-center px-2 py-0.5 rounded-full text-xs ${statusColor}">
+                                ${statusContent}
+                            </span>
+                        </td>
+                    </tr>
+                `;
+            });
+            
+            overviewTableBody.innerHTML = tableHTML;
+        }
+        
+        function renderAnnualComplianceTable({ annualData, annualPeriods, forms }) {
+            // NOTE: This function is preserved but currently unused since Annual view is being removed.
+            const overviewTableHead = document.getElementById('overview-table-head');
+            const overviewTableBody = document.getElementById('overview-table-body');
+            const filterSection = document.getElementById('filter-section');
+            let headHTML = '';
+            let bodyHTML = '';
+            
+            // 1. Enable horizontal scrolling and set class for sticky column handling
+            filterSection.classList.add('annual-matrix-container');
+            
+            // Ensure table width is enough to force horizontal scroll in the matrix view
+            document.querySelector('#filter-section table').style.minWidth = `${60 + 250 + (forms.length * annualPeriods.length * 100) + 120}px`;
+
+
+            if (annualData.length === 0) {
+                 overviewTableBody.innerHTML = `<tr><td colspan="15" class="p-4 text-center text-gray-500">No GST-enabled clients found to build the Annual Overview matrix.</td></tr>`;
+                 // Clear header if no data
+                 overviewTableHead.innerHTML = '';
+                 return;
+            }
+
+
+            // 2. Render Table Head (Matrix Format: Month Columns)
+            // Create the dual-row header structure: Months row and Form/Date row
+            
+            let monthRow = `<tr><th rowspan="2" class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider sticky left-0 bg-primary-blue z-20 sticky-sl rounded-tl-xl">SL No</th><th rowspan="2" class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider sticky left-[60px] bg-primary-blue z-20 sticky-name">Client Name</th>`;
+            let formRow = `<tr>`;
+
+            annualPeriods.forEach(period => {
+                // Abbreviate the month name for compactness in the header
+                const periodText = period.substring(0, 3) + ' ' + period.substring(period.length - 2); // e.g., Apr 25
+                const formCount = forms.length;
+
+                // Month Row Header (Spans across all forms for that month)
+                monthRow += `<th colspan="${formCount}" class="px-3 py-3 text-center text-xs font-medium uppercase tracking-wider border-l border-white">${periodText}</th>`;
+                
+                // Form Row Header (One column for each selected form within the month)
+                forms.forEach(form => {
+                    const formShort = form.replace('GSTR ', '');
+                    formRow += `<th class="px-3 py-2 text-center text-xs font-medium uppercase tracking-wider border-l border-sky-600">${formShort} Date</th>`;
+                });
+            });
+            
+            monthRow += `<th rowspan="2" class="px-4 py-3 text-center text-xs font-medium uppercase tracking-wider rounded-tr-xl border-l border-white">Summary</th></tr>`;
+            formRow += `</tr>`;
+            
+            overviewTableHead.innerHTML = monthRow + formRow;
+
+            // 3. Render Table Body (One row per client)
+            let slNo = 1;
+            
+            annualData.forEach(clientRow => {
+                const isEven = slNo % 2 === 0;
+                let rowHTML = `<tr class="border-b hover:bg-sky-50 transition duration-150 ${isEven ? 'bg-f9fafb' : 'bg-white'}">`;
+                
+                // SL No Cell (Sticky)
+                rowHTML += `<td class="p-4 text-left text-sm text-gray-600 sticky left-0 z-10 sticky-sl">${slNo++}</td>`;
+
+                // Client Name Cell (Sticky)
+                rowHTML += `<td class="p-4 text-left font-semibold text-primary-blue sticky left-[60px] z-10 sticky-name">${clientRow.clientName}</td>`;
+
+                let totalPending = 0;
+                
+                // Data Cells (One cell for each Month/Form combination)
+                annualPeriods.forEach(period => {
+                    forms.forEach(form => {
+                        const key = `${period} ${form}`;
+                        const item = clientRow.filingDates[key] || { date: 'N/A', status: 'Pending' };
+                        const isPending = item.status === 'Pending';
+
+                        if (isPending) totalPending++;
+                        
+                        const cellColor = isPending ? 'text-red-600 font-medium' : 'text-green-700';
+
+                        rowHTML += `
+                            <td class="px-3 py-2 text-center text-xs border-l border-gray-100">
+                                <span class="${cellColor}">${item.date}</span>
+                            </td>
+                        `;
+                    });
+                });
+                
+                // Annual Summary Cell
+                const totalPeriods = annualPeriods.length * forms.length;
+                const summaryColor = totalPending > 0 ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800';
+                const summaryText = totalPending > 0 ? `${totalPending} Pending` : 'All Filed';
+                
+                rowHTML += `
+                    <td class="p-4 text-center border-l border-gray-200">
+                        <span class="inline-flex items-center justify-center px-2 py-0.5 rounded-full text-xs font-semibold ${summaryColor}">
+                            ${summaryText}
+                        </span>
+                    </td>
+                `;
+                
+                rowHTML += `</tr>`;
+                bodyHTML += rowHTML;
+            });
+            
+            overviewTableBody.innerHTML = bodyHTML;
+        }
+
+        
+        // --- Export Client Data Logic ---
+
+        function formatValueForCSV(value) {
+            if (value === null || value === undefined) return '';
+            let str = String(value);
+            // Handle TRUE/FALSE for boolean fields
+            if (typeof value === 'boolean') {
+                 str = value ? 'TRUE' : 'FALSE';
+            }
+            // Enclose in quotes if it contains commas, newlines, or double quotes
+            if (str.includes(',') || str.includes('\n') || str.includes('"')) {
+                // Escape double quotes by doubling them
+                str = str.replace(/"/g, '""'); 
+                return `"${str}"`;
+            }
+            return str;
+        }
+        
+        function exportClientData(withData) {
+            const fields = CLIENT_DATA_FIELDS;
+            
+            // 1. Create Header Row (using labels for readability)
+            const headers = fields.map(f => f.label).join(',');
+            let csvContent = headers + '\n';
+            
+            // 2. Generate Data Rows
+            if (withData) {
+                clients.forEach(client => {
+                    const row = fields.map(field => {
+                        return formatValueForCSV(client[field.key]);
+                    }).join(',');
+                    csvContent += row + '\n';
+                });
+            } else {
+                 // Without data: just generate one row of empty placeholders (commas)
+                 const emptyRow = fields.map(f => '').join(',');
+                 csvContent += emptyRow + '\n';
+            }
+            
+            // 3. Trigger Download
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            
+            if (link.download !== undefined) { 
+                const url = URL.createObjectURL(blob);
+                link.setAttribute("href", url);
+                
+                const filename = withData ? 
+                    `Client_Data_Export_Filled_${new Date().toISOString().slice(0, 10)}.csv` : 
+                    `Client_Data_Template_Empty_${new Date().toISOString().slice(0, 10)}.csv`;
+                    
+                link.setAttribute("download", filename);
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                
+                // Use modal feedback instead of general alert for exports initiated from modal
+                displayImportFeedback(`Client data export (${withData ? 'with' : 'without'} data) successful!`, false);
+            } else {
+                displayImportFeedback("Your browser does not support CSV download links.", true);
+            }
+        }
+        
+        // --- Import Client Data Logic ---
+        
+        function handleExportImportSelection(e) {
+            const selectedOption = e.target.value;
+            // IMPORTANT: Reset dropdown value immediately to prevent repeated action on cancel
+            e.target.value = ''; 
+            
+            const fileInput = document.getElementById('import-file-input');
+
+            // Clear previous feedback on new action selection
+            document.getElementById('import-feedback-message-batch').classList.add('hidden');
+
+            if (selectedOption === 'import') {
+                // Manually reset file input value to ensure 'change' event fires even if the same file is selected again
+                fileInput.value = ''; 
+                fileInput.click();
+            } else if (selectedOption === 'export-with') {
+                exportClientData(true);
+            } else if (selectedOption === 'export-without') {
+                exportClientData(false);
+            }
+        }
+
+
+        function parseCSV(csvText) {
+             // Robust parser implementation (using simple split and quote handling)
+             const rows = csvText.split(/\r?\n/).filter(line => line.trim() !== '');
+             if (rows.length < 1) return { headers: [], data: [] };
+
+             const headerRow = rows[0];
+             const dataRows = rows.slice(1);
+
+             // Function to split a CSV line while respecting quoted commas
+             const splitLine = (line) => {
+                 let columns = [];
+                 let current = '';
+                 let inQuote = false;
+                 
+                 // Handle quotes and escaped quotes correctly
+                 for (let i = 0; i < line.length; i++) {
+                     const char = line[i];
+                     if (char === '"') {
+                         if (line[i+1] === '"') { // Escaped double quote ("")
+                             current += '"';
+                             i++; // Skip next quote
+                         } else {
+                             inQuote = !inQuote;
+                         }
+                     } else if (char === ',' && !inQuote) {
+                         columns.push(current);
+                         current = '';
+                     } else {
+                         current += char;
+                     }
+                 }
+                 columns.push(current); // Push the last column
+                 
+                 // Clean up leading/trailing spaces and remove quotes used for CSV structure
+                 return columns.map(c => c.trim().replace(/^"|"$/g, ''));
+             };
+             
+             const headers = splitLine(headerRow).map(h => h.trim());
+             const data = dataRows.map(row => splitLine(row)).filter(row => row.some(cell => cell.trim() !== ''));
+
+             return { headers, data };
+         }
+        
+        function validateClientData(clientObject, index) {
+            const errors = [];
+            
+            // 1. Validate against required fields and types
+            CLIENT_DATA_FIELDS.forEach(field => {
+                let value = clientObject[field.key];
+                const label = field.label;
+                const isPresent = value !== undefined && value !== null && String(value).trim() !== '';
+
+                if (field.required && !isPresent) {
+                    errors.push(`Row ${index + 2}: Required field "${label}" is missing.`);
+                    return;
+                }
+                
+                // If a value is present (even if not required), validate its format
+                if (isPresent) {
+                    value = String(value).trim(); // Use trimmed string for validation
+
+                    if (field.type === 'boolean') {
+                        const upperValue = value.toUpperCase();
+                        if (upperValue !== 'TRUE' && upperValue !== 'FALSE') {
+                            errors.push(`Row ${index + 2}: Field "${label}" must be TRUE or FALSE (got "${value}").`);
+                        }
+                    } else if (field.type === 'string' && field.length) {
+                         // Check specific string lengths (PAN, Mobile)
+                        if (value.length !== field.length) {
+                            errors.push(`Row ${index + 2}: Field "${label}" must be exactly ${field.length} characters (got ${value.length}).`);
+                        }
+                    } else if (field.key === 'panNumber') {
+                         // Specific PAN validation (4th digit check for Corporate)
+                         const pan = value.toUpperCase();
+                         clientObject[field.key] = pan; // Correct case in object immediately
+                         
+                         const entityType = clientObject.entityType;
+                         if (entityType === 'Corporate' && pan.charAt(3) !== 'C') {
+                            errors.push(`Row ${index + 2}: Corporate entity type requires the 4th digit of PAN to be 'C'.`);
+                         }
+                    } else if (field.key === 'entityType' && field.options && !field.options.includes(value)) {
+                         errors.push(`Row ${index + 2}: Invalid Entity Type "${value}". Must be one of: ${field.options.join(', ')}.`);
+                    }
+                }
+            });
+            
+            // 2. Validate for unique client name within the existing list
+            // Note: We only flag if a *new* client conflicts with an existing one. If the name is present in both, we assume update.
+            if (clientObject.name && !clients.some(c => c.name === clientObject.name)) {
+                // Now check if this NEW client conflicts with any other NEW client in the batch (hard to check in this loop, skipped for simplicity)
+            }
+
+            return errors;
+        }
+
+
+        function handleClientDataImport(event) {
+            const file = event.target.files[0];
+            
+            // CRITICAL FIX: Ensure we process only if a file exists, and reset input value after selection regardless of success/failure.
+            if (!file) {
+                 document.getElementById('import-file-input').value = '';
+                 return;
+            }
+            
+            if (!file.name.endsWith('.csv')) {
+                displayImportFeedback('Import failed: Please select a CSV file.', true);
+                document.getElementById('import-file-input').value = ''; 
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const csvText = e.target.result;
+                const { headers, data } = parseCSV(csvText);
+                
+                // 1. Map headers to keys
+                const keyMap = {};
+                CLIENT_DATA_FIELDS.forEach(field => {
+                    const headerIndex = headers.findIndex(h => h.trim() === field.label);
+                    if (headerIndex !== -1) {
+                        keyMap[headerIndex] = field.key;
+                    }
+                });
+
+                // Check for minimal required headers (e.g., Client Name)
+                if (!keyMap[headers.findIndex(h => h.trim() === 'Client Name')]) {
+                    displayImportFeedback('Import failed: CSV header "Client Name" is missing or column structure is invalid.', true);
+                    document.getElementById('import-file-input').value = ''; 
+                    return;
+                }
+
+                let newClientsData = [];
+                let validationErrors = [];
+                let clientsUpdated = 0;
+                let clientsAdded = 0;
+
+                // 2. Process data rows
+                data.forEach((row, index) => {
+                    let clientObject = {
+                        gstRegistrations: [], // Default empty array, as GSTs are too complex for simple CSV update
+                        // Default all fields to empty/null to be cleanly populated or validated as missing
+                        name: null, entityType: null, panNumber: null, address: null, emailId: null, mobileNo: null, serverDataPath: null, 
+                        companyAudit: false, taxAudit: false, incomeTaxReturn: false, transferPricing: false, 
+                        gstCompliance: false, rocFilings: false, tdsReturns: false, 
+                    };
+                    
+                    row.forEach((value, colIndex) => {
+                        const key = keyMap[colIndex];
+                        const fieldDef = CLIENT_DATA_FIELDS.find(f => f.key === key);
+                        
+                        if (key && fieldDef && String(value).trim() !== '') {
+                            // Assign as string/value first for validation
+                            clientObject[key] = value.trim();
+                        }
+                    });
+
+                    // Skip rows without a name (empty template rows)
+                    if (!clientObject.name) return; 
+
+                    // Validation happens on the clientObject which contains strings/values
+                    const errors = validateClientData(clientObject, index);
+                    
+                    if (errors.length > 0) {
+                        validationErrors.push(...errors);
+                    } else {
+                        // After successful validation, convert string booleans to actual booleans for storage
+                        CLIENT_DATA_FIELDS.filter(f => f.type === 'boolean').forEach(field => {
+                            if (clientObject[field.key]) {
+                                clientObject[field.key] = String(clientObject[field.key]).toUpperCase() === 'TRUE';
+                            }
+                        });
+                        
+                        newClientsData.push(clientObject);
+                    }
+                });
+                
+                // 3. Final action: display errors or update storage
+                if (validationErrors.length > 0) {
+                    displayImportFeedback(`Import failed: ${validationErrors.length} validation errors found. Check console for details.`, true);
+                    console.error("Client Import Validation Errors:", validationErrors);
+                } else {
+                    let updatedClientList = [...clients];
+
+                    newClientsData.forEach(newClient => {
+                        const existingIndex = updatedClientList.findIndex(c => c.name === newClient.name);
+                        
+                        if (existingIndex !== -1) {
+                            // Update existing client - keep GST registrations from old client
+                            updatedClientList[existingIndex] = {
+                                ...updatedClientList[existingIndex], 
+                                ...newClient,
+                                gstRegistrations: updatedClientList[existingIndex].gstRegistrations // Preserve old GSTs
+                            };
+                            clientsUpdated++;
+                        } else {
+                            // Add new client
+                            updatedClientList.push(newClient);
+                            clientsAdded++;
+                        }
+                    });
+                    
+                    saveClients(updatedClientList);
+                    generateClientSelector();
+                    
+                    // Re-trigger the client change handler if the current client was updated
+                    if (currentClientName && newClientsData.some(c => c.name === currentClientName)) {
+                         handleClientChange({ target: { value: currentClientName } });
+                    }
+
+                    // Show success message with counts inside the modal
+                    const successMessage = `Import successful! Added: ${clientsAdded} client(s), Updated: ${clientsUpdated} client(s).`;
+                    displayImportFeedback(successMessage, false);
+                }
+                
+                // Clear the file input after processing
+                document.getElementById('import-file-input').value = ''; 
+            };
+
+            reader.readAsText(file);
+        }
+        
+        // --- END Export/Import Logic ---
+
+        // --- NEW: Export Function (Full Year & Custom Period) ---
+        function exportComplianceReport(startMonth, endMonth) {
+            const formFilter = document.getElementById('monthly-form-selector').value; // Use the monthly selector's value for export base
+            const fyFilter = document.getElementById('overview-fy-selector').value;
+            const startYear = parseInt(fyFilter.substring(0, 4));
+            
+            const startIndex = MONTHS.indexOf(startMonth);
+            const endIndex = MONTHS.indexOf(endMonth);
+            
+            if (startIndex === -1 || endIndex === -1 || startIndex > endIndex) {
+                 showCustomAlert("Invalid month selection for export period.");
+                 return;
+            }
+
+            // 1. Determine the months to include in the report
+            const monthsToReport = MONTHS.slice(startIndex, endIndex + 1);
+            
+            // 2. Prepare CSV Header
+            
+            let fileNameSuffix = '';
+            if (startMonth === 'April' && endMonth === 'March') {
+                 fileNameSuffix = `Full Year`;
+            } else {
+                 fileNameSuffix = `${startMonth} to ${endMonth}`;
+            }
+
+            // --- ADDED: Header Rows for context ---
+            let csvContent = `"Compliance Report: ${formFilter}"\n`;
+            csvContent += `"Financial Year: ${fyFilter}"\n`;
+            csvContent += `"Period: ${fileNameSuffix}"\n\n`;
+            // --- END ADDED ---
+            
+            // Generate dynamic column headers (e.g., Apr 2025 Filing Date)
+            let columnHeader = "Client Name,GSTIN"; // ADDED GSTIN HEADER
+            const monthHeaders = monthsToReport.map((month, index) => {
+                const monthIndex = startIndex + index;
+                const year = monthIndex >= 9 ? startYear + 1 : startYear;
+                return `${month} ${year}`;
+            });
+            columnHeader += "," + monthHeaders.join(",") + "\n"; // Add to CSV content
+            csvContent += columnHeader; // Add column headers
+
+            // 3. Aggregate Data for all relevant clients
+            const exportClients = clients.filter(c => c.gstCompliance && c.gstRegistrations && c.gstRegistrations.length > 0);
+            
+            if (exportClients.length === 0) {
+                showCustomAlert("No GST clients found to export.");
+                return;
+            }
+
+            // Iterate over clients and their GSTINs
+            exportClients.forEach(client => {
+                client.gstRegistrations.forEach(registration => {
+                    const gstin = registration.full;
+                    let row = `"${client.name}","${gstin}"`; // Start with client name and GSTIN
+                    
+                    monthsToReport.forEach((month) => {
+                        const monthIndex = MONTHS.indexOf(month);
+                        const periodYear = monthIndex >= 9 ? startYear + 1 : startYear;
+                        const period = `${month} ${periodYear}`;
+
+                        // This fetches the records specifically for this client, period, AND GSTIN
+                        const records = getLocalRecords(client.name, formFilter, period, gstin);
+                        
+                        let filingDate = "";
+                        if (records.length > 0) {
+                            // Get the latest filing date for this period/client
+                            const sortedRecords = records.sort((a, b) => b.timestamp - a.timestamp);
+                            // Format the date as YYYY-MM-DD for consistency in Excel
+                            filingDate = sortedRecords[0].filingDate || 'N/A';
+                        } else {
+                            filingDate = "Pending"; // Changed from Outstanding
+                        }
+                        
+                        // Enclose data in quotes
+                        row += `,"${filingDate}"`;
+                    });
+                    
+                    csvContent += row + "\n"; // Add finished row to CSV content
+                });
+            });
+            
+            // 4. Trigger Download
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            
+            if (link.download !== undefined) { 
+                const url = URL.createObjectURL(blob);
+                link.setAttribute("href", url);
+                // Filename
+                const fileDateSuffix = startMonth === 'April' && endMonth === 'March' ? 'Full_Year' : `${startMonth}_to_${endMonth}`;
+                link.setAttribute("download", `${formFilter}_Compliance_${fileDateSuffix}_${fyFilter}.csv`);
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                showCustomAlert(`Compliance data for ${formFilter} (${fyFilter}, ${fileNameSuffix}) exported successfully!`);
+            } else {
+                showCustomAlert("Your browser does not support CSV download links. Please update your browser.");
+            }
+        }
+        
+        // --- END Compliance Overview Logic ---
+    </script>
+
+    <!-- Sidebar Navigation --><aside class="w-64 bg-sky-200 text-gray-800 shadow-xl flex flex-col">
+        <!-- HEADER: Updated with Logo, Name, and Color --><div class="p-6 text-xl font-bold border-b border-sky-300 flex items-center space-x-3">
+            <!-- New CA Logo PNG Image --><img src="https://www.accotalk.com/admin/uploads/deytal_ca.png" alt="CA Logo" class="h-8 w-auto">
+            <!-- Text color of "Chartered Accountants" changed to #66AC4C -->
+            <span class="">Sridhar & Co, <span style="color: #66AC4C;">Chartered Accountants</span></span>
+        </div>
+        
+        <nav class="flex-1 overflow-y-auto p-4 space-y-2">
+            
+            <!-- MODIFIED: Single Manage Clients Button -->
+            <button id="manage-clients-btn" class="w-full p-3 bg-primary-blue text-white font-semibold rounded-xl hover:bg-blue-700 transition duration-150 shadow-lg mb-2">
+                Manage Clients
+            </button>
+            
+            <!-- NEW: Batch Operations Button (Retained as separate) -->
+            <button id="batch-operations-btn" class="w-full p-3 bg-indigo-600 text-white font-semibold rounded-xl hover:bg-indigo-700 transition duration-150 shadow-lg mb-4">
+                Import/Export Clients
+            </button>
+
+            
+            <!-- NEW: Client Selector (Sidebar Version) --><div class="p-3 bg-sky-300 rounded-xl">
+                <label for="client-selector" class="block text-xs font-semibold mb-1 text-gray-600">Select Client:</label>
+                <select id="client-selector" class="w-full p-2 text-sm text-gray-900 rounded-lg focus:ring-white focus:border-white bg-white">
+                    <!-- Options generated by JS -->
+                </select>
+            </div>
+            
+            <!-- Dynamic content for the selected client -->
+            <div id="client-specific-content" class="space-y-2">
+                
+                <!-- Financial Year Selector --><div class="p-3 bg-sky-400 rounded-xl">
+                    <label for="fy-selector" class="block text-xs font-semibold mb-1 text-gray-700">Select Financial Year:</label>
+                    <select id="fy-selector" class="w-full p-2 text-sm text-gray-900 rounded-lg focus:ring-white focus:border-white bg-white">
+                        <!-- Options generated by JS --></select>
+                </div>
+
+                <!-- Level 2: Compliance Menus -->
+                <div id="client-menu" class="ml-4 space-y-1">
+                    
+                    <!-- GST Compliance Menu -->
+                    <button class="month-toggle w-full text-left p-3 rounded-xl text-gray-800 hover:bg-sky-300 transition duration-150 flex justify-between items-center" data-toggle="gst-menu">
+                        <span><span class="toggle-icon">&#9658;</span> GST Compliance</span>
+                    </button>
+                    
+                    <!-- GSTR Forms Sub-Menu -->
+                    <div id="gst-menu" class="ml-4 space-y-1 border-l border-sky-400 pl-3 hidden">
+                        
+                        <!-- GSTR 1 (Monthly) --><div>
+                            <button class="month-toggle w-full text-left p-3 rounded-lg text-gray-700 hover:bg-sky-300 transition duration-150 flex justify-between items-center" data-toggle="gstr1-months">
+                                <span><span class="toggle-icon">&#9658;</span> GSTR 1 (FY 2025-2026)</span>
+                            </button>
+                            <div id="gstr1-months" class="ml-4 space-y-1 hidden">
+                                <!-- Monthly links will be inserted here --></div>
+                        </div>
+
+                        <!-- GSTR 3B (Monthly) --><div>
+                            <button class="month-toggle w-full text-left p-3 rounded-lg text-gray-700 hover:bg-sky-300 transition duration-150 flex justify-between items-center" data-toggle="gstr3b-months">
+                                <span><span class="toggle-icon">&#9658;</span> GSTR 3B (FY 2025-2026)</span>
+                            </button>
+                            <div id="gstr3b-months" class="ml-4 space-y-1 hidden">
+                                <!-- Monthly links will be inserted here --></div>
+                        </div>
+                        
+                        <!-- GSTR 9 (Annual) --><a href="#" data-form="GSTR 9" data-period="Annual 2025-2026" data-fy="2025-2026" id="gstr9-annual-link" class="gst-form-link menu-item block p-3 rounded-lg text-gray-700 transition duration-150 hover:bg-sky-300">GSTR 9 (Annual 2025-2026)</a>
+                        
+                        <!-- GSTR 9C (Annual) --><a href="#" data-form="GSTR 9C" data-period="Annual 2025-2026" data-fy="2025-2026" id="gstr9c-annual-link" class="gst-form-link menu-item block p-3 rounded-lg text-gray-700 transition duration-150 hover:bg-sky-300">GSTR 9C (Annual 2025-2026)</a>
+                    </div>
+
+                    <!-- UPDATED: Income Tax Compliance Menu -->
+                    <button class="month-toggle w-full text-left p-3 rounded-xl text-gray-800 hover:bg-sky-300 transition duration-150 flex justify-between items-center" data-toggle="tds-compliance-wrapper">
+                        <span><span class="toggle-icon">&#9658;</span> Income Tax</span>
+                    </button>
+                    
+                    <!-- TDS Quarters Sub-Menu Wrapper -->
+                    <div id="tds-compliance-wrapper" class="ml-4 space-y-1 border-l border-sky-400 pl-3 hidden">
+                        
+                        <!-- TDS Returns Menu -->
+                        <button class="month-toggle w-full text-left p-3 rounded-lg text-gray-700 hover:bg-sky-300 transition duration-150 flex justify-between items-center" data-toggle="tds-returns-menu">
+                            <span><span class="toggle-icon">&#9658;</span> TDS Returns</span>
+                        </button>
+                        <div id="tds-returns-menu" class="ml-4 space-y-1 hidden">
+                            <!-- TDS Quarter links will be inserted here by generateMonthlyMenu -->
+                        </div>
+
+                        <!-- Direct Tax Menu (ITR, Audit, TP) -->
+                        <div id="income-tax-wrapper">
+                            <button class="month-toggle w-full text-left p-3 rounded-lg text-gray-700 hover:bg-sky-300 transition duration-150 flex justify-between items-center" data-toggle="income-tax-menu">
+                                <!-- CHANGED: Sub-heading to "Direct Tax" -->
+                                <span><span class="toggle-icon">&#9658;</span> Direct Tax</span>
+                            </button>
+                            <div id="income-tax-menu" class="ml-4 space-y-1 hidden">
+                                <!-- ITR/Audit/TP links will be inserted here conditionally by generateMonthlyMenu -->
+                            </div>
+                        </div>
+
+                    </div>
+                    
+                    <!-- NEW: ROC Compliance Menu -->
+                    <button class="month-toggle w-full text-left p-3 rounded-xl text-gray-800 hover:bg-sky-300 transition duration-150 flex justify-between items-center" data-toggle="roc-compliance-wrapper">
+                        <span><span class="toggle-icon">&#9658;</span> ROC Compliance</span>
+                    </button>
+                    
+                    <!-- ROC Annual Filings Sub-Menu Wrapper -->
+                    <div id="roc-compliance-wrapper" class="ml-4 space-y-1 border-l border-sky-400 pl-3 hidden">
+                        <button class="month-toggle w-full text-left p-3 rounded-lg text-gray-700 hover:bg-sky-300 transition duration-150 flex justify-between items-center" data-toggle="roc-annual-menu">
+                            <span><span class="toggle-icon">&#9658;</span> Annual Filings</span>
+                        </button>
+                        <div id="roc-annual-menu" class="ml-4 space-y-1 hidden">
+                            <!-- ROC Annual Return link will be inserted here conditionally by generateMonthlyMenu -->
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Removed Authentication Status and User ID display as LocalStorage is used --></nav>
+    </aside>
+
+    <!-- Main Content Area --><main id="main-content-area" class="flex-1 p-8 overflow-y-auto">
+        
+        <div id="error-message-box" class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-xl mb-6" role="alert">
+            <!-- Error messages will appear here --></div>
+
+        <h1 class="text-4xl font-extrabold text-gray-800 mb-2">Office Data Management</h1>
+        
+        <!-- UPDATED: Client Selector in Main Content Area -->
+        <div class="flex items-center space-x-2 mb-8">
+            <p class="text-gray-500 font-medium">Client:</p>
+            <div class="inline-block relative w-64 max-w-full">
+                <select id="main-client-selector" class="w-full p-2 text-sm text-gray-900 rounded-lg border border-gray-300 focus:ring-primary-blue focus:border-primary-blue bg-white">
+                    <!-- Options populated by JS - shares logic with sidebar selector -->
+                </select>
+            </div>
+            <!-- Dynamic Entity Type Display -->
+            <p class="text-gray-500 hidden sm:inline-block">
+                | Type: <span id="main-client-title" class="font-bold text-primary-blue text-sm">Client A Holdings Ltd. <span class="text-sm font-normal text-gray-500">(Corporate)</span></span>
+            </p>
+        </div>
+        
+        <!-- NEW: Main Content Switch Tabs - Order Swapped -->
+        <div class="flex space-x-2 mb-8">
+            <button id="overview-tab-btn" class="px-6 py-2 bg-gray-200 text-gray-700 font-semibold rounded-lg hover:bg-gray-300 transition duration-150 active-main-tab">
+                Compliance Overview
+            </button>
+            <!-- REMOVED Filing Tracker Button - Functionality absorbed by Overview -->
+            <button id="tracker-tab-btn" class="px-6 py-2 bg-gray-200 text-gray-700 font-semibold rounded-lg hover:bg-gray-300 transition duration-150 hidden">
+                Filing Tracker
+            </button>
+        </div>
+
+
+        <!-- 1. Compliance Overview Content (Now First View) -->
+        <div id="overview-content" class="space-y-6">
+            
+            <!-- MODIFIED: Container for Title and Pending Count -->
+            <div class="flex items-center space-x-4 mb-4">
+                <h2 id="overview-title" class="text-2xl font-bold text-gray-800">
+                    GSTR 1 - (April 2025)
+                </h2>
+                <!-- MOVED: Total Outstanding Header next to H2 -->
+                <h4 id="total-outstanding-header" class="text-lg font-bold w-auto p-2 text-center bg-red-100 rounded-lg border border-red-200">
+                    Total Pending Filings: 0
+                </h4>
+            </div>
+            <!-- END MODIFIED -->
+
+            <!-- Overview Filters (Split into Type, FY, and Conditional Filters) -->
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-4 bg-white p-4 rounded-xl shadow-md border border-gray-200">
+                <!-- MODIFIED: Only Monthly Overview remains -->
+                <div class="col-span-1">
+                    <label for="overview-type-selector" class="block text-sm font-medium text-gray-700 mb-1">Overview Type:</label>
+                    <select id="overview-type-selector" class="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white">
+                        <option value="Monthly" selected>Monthly Overview</option>
+                        <!-- Removed Annual Option -->
+                    </select>
+                </div>
+                
+                <!-- Financial Year (Remains) -->
+                <div class="col-span-1">
+                    <label for="overview-fy-selector" class="block text-sm font-medium text-gray-700 mb-1">Financial Year:</label>
+                    <select id="overview-fy-selector" class="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white">
+                        <!-- Options populated by JS -->
+                    </select>
+                </div>
+                
+                <!-- Monthly Filters (Always Visible Now) -->
+                <!-- Removed 'hidden' class from #monthly-filters and merged layout -->
+                <div id="monthly-filters" class="col-span-2 grid grid-cols-2 gap-4">
+                    <div class="col-span-1">
+                         <label for="monthly-form-selector" class="block text-sm font-medium text-gray-700 mb-1">GSTR Form:</label>
+                        <select id="monthly-form-selector" class="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white">
+                            <!-- Options populated by JS -->
+                        </select>
+                    </div>
+                    <!-- MONTH SELECTOR (for viewing single period) -->
+                    <div class="col-span-1">
+                        <label for="monthly-month-selector" class="block text-sm font-medium text-gray-700 mb-1">Month of Return:</label>
+                        <select id="monthly-month-selector" class="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white">
+                            <!-- Options populated by JS -->
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Annual Filters (Removed from layout) -->
+                <div id="annual-filters" class="hidden">
+                    <!-- Content Removed -->
+                </div>
+            </div>
+            
+            <!-- Filter/Search Section (Only visible for Monthly View) -->
+            <!-- Note: annual-matrix-container class is added/removed by JS depending on view type -->
+            <div id="filter-section" class="bg-white rounded-xl shadow-lg border-b border-gray-200">
+                <table class="min-w-full divide-y divide-gray-200 annual-matrix-table">
+                    <thead class="bg-primary-blue text-white" id="overview-table-head">
+                        <!-- Headers populated by JS -->
+                        <tr>
+                            <th scope="col" class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider w-1/3 rounded-tl-xl">
+                                Client Name (GSTIN)
+                            </th>
+                            <th scope="col" class="px-4 py-3 text-center text-xs font-medium uppercase tracking-wider w-1/3">
+                                Filing Date
+                            </th>
+                            <th scope="col" class="px-4 py-3 text-center text-xs font-medium uppercase tracking-wider w-1/3 rounded-tr-xl">
+                                Status
+                            </th>
+                        </tr>
+                        <!-- Row 2: Search Inputs (New row with contrasting background) -->
+                        <tr class="filter-row">
+                            <th class="px-4 py-1 text-center text-xs font-medium uppercase tracking-wider">
+                                <input type="text" id="client-name-filter" placeholder="Search name/GSTIN..." class="filter-input text-gray-800" />
+                            </th>
+                            <th class="px-4 py-1 text-center text-xs font-medium uppercase tracking-wider">
+                                <input type="text" id="filing-date-filter" placeholder="Search date..." class="filter-input text-gray-800" />
+                            </th>
+                            <th scope="col" class="px-4 py-1 text-center text-xs font-medium uppercase tracking-wider">
+                                <select id="status-filter" class="filter-select text-gray-800">
+                                    <option value="All">All</option>
+                                    <option value="Filed">Filed</option>
+                                    <option value="Pending">Pending</option>
+                                </select>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody id="overview-table-body" class="bg-white divide-y divide-gray-200">
+                        <!-- Table rows will be populated by loadComplianceOverview / renderComplianceTable -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- NEW: Export Filter Options -->
+            <div class="bg-white p-4 rounded-xl shadow-md border border-gray-200 space-y-4">
+                <h3 class="text-lg font-semibold text-gray-700 border-b pb-2">Export Report Settings (Applies to Monthly GSTR Form)</h3>
+
+                <div class="flex flex-col sm:flex-row sm:items-center space-y-3 sm:space-y-0 sm:space-x-8">
+                    <!-- Export Type Radio Buttons -->
+                    <div class="flex items-center space-x-4">
+                        <label class="flex items-center space-x-2">
+                            <input type="radio" name="export-type" value="full-year" id="export-type-full" class="h-4 w-4 text-primary-blue border-gray-300" checked>
+                            <span class="text-sm font-medium text-gray-700">Full Year (Apr - Mar)</span>
+                        </label>
+                        <label class="flex items-center space-x-2">
+                            <input type="radio" name="export-type" value="custom" id="export-type-custom" class="h-4 w-4 text-primary-blue border-gray-300">
+                            <span class="text-sm font-medium text-gray-700">Custom Period</span>
+                        </label>
+                    </div>
+                    
+                    <!-- Custom Period Selectors (Initially Hidden) -->
+                    <div id="custom-period-selectors" class="flex space-x-2 w-full sm:w-auto ml-0 sm:ml-4 hidden">
+                         <select id="export-start-month" class="w-full sm:w-32 p-2 border border-gray-300 rounded-lg text-sm bg-white">
+                            <!-- Months populated by JS -->
+                        </select>
+                        <select id="export-end-month" class="w-full sm:w-32 p-2 border border-gray-300 rounded-lg text-sm bg-white">
+                            <!-- Months populated by JS -->
+                        </select>
+                    </div>
+                </div>
+                
+                <!-- Final Export Button -->
+                <button id="export-final-report-btn"
+                        class="w-full px-6 py-2 bg-sky-500 text-white font-semibold rounded-lg shadow-md hover:bg-sky-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-sky-500 transition duration-150 ease-in-out text-sm">
+                    Export Full Year (12 Months) Report
+                </button>
+            </div>
+            <!-- End Export Filter Options -->
+
+
+        </div>
+
+
+        <!-- 2. Filing Tracker Content (Now Second View - Simplified/Removed) -->
+        <div id="tracker-content" class="space-y-8 hidden">
+             <!-- Content removed as functionality moved to Overview -->
+             <div class="p-8 text-center bg-white rounded-xl shadow-lg mt-10">
+                 <h2 id="current-form-title" class="text-2xl font-bold text-primary-blue mb-4">Filing Tracker Disabled</h2>
+                 <p class="text-gray-600 mb-6">Date filing and clearance are now handled directly within the <strong>Compliance Overview</strong> tab.</p>
+             </div>
+        </div>
+
+    </main>
+
+    <!-- Modal for Adding/Editing Client -->
+    <div id="add-client-modal" class="modal-backdrop">
+        <div class="modal-content">
+            <h2 id="modal-title" class="text-2xl font-bold text-primary-blue mb-5">Manage Clients</h2>
+            
+            <!-- NEW: Modal Error Message Box (Used for input validation errors) -->
+            <div id="modal-error-message" class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-xl mb-4 text-sm font-medium" role="alert">
+                <!-- Validation error messages will appear here -->
+            </div>
+            
+            <!-- MODIFIED: Client Selector for Manage/Edit Mode (Always visible now) -->
+            <div id="manage-selection-section" class="flex items-center space-x-3 p-4 bg-gray-50 rounded-lg mb-4">
+                <label for="modal-client-selector" class="block text-sm font-medium text-gray-700 whitespace-nowrap">Select Client to Edit:</label>
+                <select id="modal-client-selector" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                    <!-- Options generated by JS -->
+                </select>
+                <!-- Button to switch back to "Add New" mode -->
+                <button type="button" id="add-new-client-btn-in-modal" 
+                        class="hidden flex-shrink-0 px-3 py-2 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition text-sm whitespace-nowrap">
+                    + Add New
+                </button>
+            </div>
+            <!-- END MODIFIED -->
+
+            
+            <form id="add-client-form" class="space-y-4">
+                <!-- Grid Container for two columns -->
+                <div class="grid grid-cols-2 gap-4"> 
+                    <!-- Column 1 (Client Info) -->
+                    <div class="space-y-4">
+                        <div>
+                            <label for="new-client-name" class="block text-sm font-medium text-gray-700 mb-1">Client Name</label>
+                            <input type="text" id="new-client-name" required placeholder="e.g., New Enterprises Pvt Ltd"
+                                   class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-primary-blue focus:border-primary-blue">
+                        </div>
+                        <div>
+                            <label for="new-entity-type" class="block text-sm font-medium text-gray-700 mb-1">Entity Type</label>
+                            <select id="new-entity-type" required
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-primary-blue focus:border-primary-blue">
+                                <!-- Options generated by JS -->
+                            </select>
+                        </div>
+                        
+                        <!-- PAN Number Input -->
+                        <div>
+                            <label for="new-pan-number" class="block text-sm font-medium text-gray-700 mb-1">PAN Number</label>
+                            <input type="text" id="new-pan-number" required placeholder="Enter 10 Digit PAN" minlength="10" maxlength="10"
+                                   class="w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-primary-blue focus:border-primary-blue uppercase">
+                        </div>
+                        
+                        <!-- Billing Address of the Client with GSTIN -->
+                        <div>
+                            <label for="new-address" class="block text-sm font-medium text-gray-700 mb-1">Billing Address of the Client with GSTIN</label>
+                            <textarea id="new-address" rows="3" placeholder="Enter the full address"
+                                      class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-primary-blue focus:border-primary-blue"></textarea>
+                        </div>
+
+                        <!-- Email ID Input -->
+                        <div>
+                            <label for="new-email" class="block text-sm font-medium text-gray-700 mb-1">Email ID</label>
+                            <input type="email" id="new-email" placeholder="client@example.com"
+                                   class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-primary-blue focus:border-primary-blue">
+                        </div>
+                        
+                        <!-- Mobile No Input -->
+                        <div>
+                            <label for="new-mobile" class="block text-sm font-medium text-gray-700 mb-1">Mobile No</label>
+                            <input type="tel" id="new-mobile" placeholder="e.g., 9876543210" maxlength="10"
+                                   class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-primary-blue focus:border-primary-blue">
+                        </div>
+                    </div>
+
+                    <!-- Column 2 (GST & Compliance) -->
+                    <div class="space-y-4">
+                        <!-- GST Registration Section (RESTRUCTURED) -->
+                        <div class="space-y-2 pt-0">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">GST Registration Number(s)</label>
+                            <div id="gst-reg-container" class="space-y-3">
+                                <!-- GST inputs added via JS -->
+                            </div>
+                            <button type="button" id="add-more-gst-btn"
+                                    class="text-sm font-semibold text-primary-blue hover:text-blue-700 transition flex items-center space-x-1">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                                </svg>
+                                <span>Add More Registration</span>
+                            </button>
+                        </div>
+
+                        <!-- NEW: Services Applicable -->
+                        <div class="space-y-3 pt-4 border-t border-gray-200">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Services Applicable:</label>
+                            
+                            <!-- CHANGED: grid-cols-1 to grid-cols-2 -->
+                            <div class="grid grid-cols-2 gap-x-4 gap-y-3">
+                                <!-- Grid is now single column for better use of space in this layout -->
+                                <div id="company-audit-container" class="flex items-center space-x-3" style="display: none;">
+                                    <input type="checkbox" id="company-audit-checkbox" class="h-4 w-4 text-primary-blue border-gray-300 rounded focus:ring-primary-blue">
+                                    <label for="company-audit-checkbox" class="text-sm text-gray-600">Company Audit</label>
+                                </div>
+                                
+                                <!-- CONSOLIDATED Income Tax Return section to include Tax Audit and Transfer Pricing sub-checkboxes -->
+                                <div class="col-span-1 space-y-2">
+                                    <div class="flex items-center space-x-3">
+                                        <input type="checkbox" id="itr-checkbox" class="h-4 w-4 text-primary-blue border-gray-300 rounded focus:ring-primary-blue">
+                                        <label for="itr-checkbox" class="text-sm font-medium text-gray-700">Income Tax Return</label>
+                                    </div>
+                                    <!-- Tax Audit (44AB) now a sub-option -->
+                                    <div class="flex items-center space-x-3 ml-4">
+                                        <input type="checkbox" id="tax-audit-checkbox" class="h-4 w-4 text-primary-blue border-gray-300 rounded focus:ring-primary-blue">
+                                        <label for="tax-audit-checkbox" class="text-xs text-gray-600">Tax Audit (44AB)</label>
+                                    </div>
+                                    <!-- Transfer Pricing remains a sub-option -->
+                                    <div class="flex items-center space-x-3 ml-4">
+                                        <input type="checkbox" id="transfer-pricing-checkbox" class="h-4 w-4 text-primary-blue border-gray-300 rounded focus:ring-primary-blue">
+                                        <label for="transfer-pricing-checkbox" class="text-xs text-gray-600">Transfer Pricing</label>
+                                    </div>
+                                </div>
+                                <!-- End CONSOLIDATED Income Tax Return section -->
+
+                                <div class="flex items-center space-x-3">
+                                    <input type="checkbox" id="gst-compliance-checkbox" class="h-4 w-4 text-primary-blue border-gray-300 rounded focus:ring-primary-blue">
+                                    <label for="gst-compliance-checkbox" class="text-sm text-gray-600">GST Filings</label>
+                                </div>
+                                <div class="flex items-center space-x-3">
+                                    <input type="checkbox" id="roc-filings-checkbox" class="h-4 w-4 text-primary-blue border-gray-300 rounded focus:ring-primary-blue">
+                                    <label for="roc-filings-checkbox" class="text-sm text-gray-600">ROC Filings</label>
+                                </div>
+                                <!-- ADDED: TDS Returns Checkbox -->
+                                <div class="flex items-center space-x-3">
+                                    <input type="checkbox" id="tds-returns-checkbox" class="h-4 w-4 text-primary-blue border-gray-300 rounded focus:ring-primary-blue">
+                                    <label for="tds-returns-checkbox" class="text-sm text-gray-600">TDS Returns</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- MOVED: Server Data Path Input (Moved here) -->
+                        <div>
+                            <label for="server-data-path" class="block text-sm font-medium text-gray-700 mb-1">Server Data Path</label>
+                            <input type="text" id="server-data-path" placeholder="e.g., \\\\Server\\ClientName\\FY25-26"
+                                   class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-primary-blue focus:border-primary-blue">
+                        </div>
+
+                    </div>
+                </div>
+                <!-- End Grid Container -->
+                
+                <!-- Action Buttons (Full Width) -->
+                <div class="flex justify-between items-center pt-4 border-t border-gray-200">
+                    <button type="button" id="delete-client-btn"
+                            class="px-4 py-2 bg-red-500 text-white font-semibold rounded-lg hover:bg-red-600 transition">
+                        Delete Client
+                    </button>
+                    <div class="flex space-x-3">
+                        <button type="button" id="close-modal-btn"
+                                class="px-4 py-2 bg-gray-300 text-gray-800 font-semibold rounded-lg hover:bg-gray-400 transition">
+                            Cancel
+                        </button>
+                        <button type="submit" id="modal-submit-button"
+                                class="px-4 py-2 bg-primary-blue text-white font-semibold rounded-lg hover:bg-blue-700 transition">
+                            Add Client
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- NEW: Password Confirmation Modal -->
+    <div id="password-modal" class="modal-backdrop">
+        <div class="modal-content password-modal-content">
+            <h3 class="text-xl font-bold text-red-600 mb-3">Confirm Deletion</h3>
+            <p class="text-gray-700 mb-4">
+                To permanently delete client "<strong id="password-client-name" class="semibold">Client Name</strong>" and all associated data, please enter the Admin Password.
+            </p>
+            
+            <div id="password-error-message" class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-xl mb-4 text-sm font-medium" role="alert">
+                <!-- Password error messages will appear here -->
+            </div>
+
+            <form id="password-form" class="space-y-4">
+                <div>
+                    <label for="password-input" class="sr-only">Admin Password</label>
+                    <input type="password" id="password-input" required placeholder="Admin Password"
+                           class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-red-500 focus:border-red-500">
+                </div>
+                <div class="flex justify-end space-x-3">
+                    <button type="button" id="password-cancel-btn"
+                            class="px-4 py-2 bg-gray-300 text-gray-800 font-semibold rounded-lg hover:bg-gray-400 transition">
+                        Cancel
+                    </button>
+                    <button type="submit"
+                            class="px-4 py-2 bg-red-500 text-white font-semibold rounded-lg hover:bg-red-600 transition">
+                        Confirm Delete
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- NEW: Batch Operations Modal -->
+    <div id="batch-operations-modal" class="modal-backdrop">
+        <div class="modal-content batch-modal-content">
+            <h2 class="text-2xl font-bold text-indigo-600 mb-5">Batch Client Operations (CSV)</h2>
+            
+             <!-- NEW: Import Feedback Message Box (Used for CSV import/export success/failure) -->
+            <div id="import-feedback-message-batch" class="hidden px-4 py-3 rounded-xl mb-4 text-sm font-medium transition duration-300" role="alert">
+                <!-- Import/Export feedback will appear here -->
+            </div>
+
+            <div class="space-y-4">
+                <p class="text-gray-700">Use this utility to efficiently manage multiple client records at once via CSV files.</p>
+
+                <div class="bg-indigo-50 p-4 rounded-lg border border-indigo-200 space-y-3">
+                    <h3 class="text-lg font-semibold text-gray-700 mb-3">Client Data Import/Export</h3>
+                    
+                    <label for="export-import-selector" class="block text-sm font-medium text-gray-700">Select Action:</label>
+                    <select id="export-import-selector" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-indigo-600 focus:border-indigo-600 bg-white text-sm">
+                        <option value="" selected disabled>--- Select Import or Export Option ---</option>
+                        <option value="export-with">Export All Clients (With Data)</option>
+                        <option value="export-without">Export Template (Without Data)</option>
+                        <option value="import">Import / Update Clients from CSV</option>
+                    </select>
+                    
+                    <!-- Hidden file input for import -->
+                    <input type="file" id="import-file-input" accept=".csv" class="hidden">
+                    <p class="text-xs text-gray-500 pt-2 border-t border-gray-100">
+                        <span class="font-semibold text-red-500">IMPORTANT:</span> Import overwrites existing client details (matching by Client Name/PAN) but preserves existing GST registrations.
+                    </p>
+                </div>
+
+                <div class="flex justify-end pt-4">
+                    <button type="button" id="close-batch-modal-btn"
+                            class="px-4 py-2 bg-gray-300 text-gray-800 font-semibold rounded-lg hover:bg-gray-400 transition">
+                        Close
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- END NEW: Batch Operations Modal -->
+    
+    <!-- NEW: Clear History Confirmation Modal -->
+    <div id="clear-history-confirm-modal" class="modal-backdrop">
+        <div class="modal-content confirm-modal-content">
+            <h3 class="text-xl font-bold text-red-600 mb-3">Confirm Clear History</h3>
+            <p class="text-gray-700 mb-4">
+                Are you sure you want to permanently clear the filing history for 
+                <strong id="clear-history-form-period">GSTR 1 (April 2025)</strong>? This action cannot be undone.
+            </p>
+            <p class="text-sm text-gray-500 mb-4">
+                Targeting GSTIN: <strong id="clear-history-gstin-display">N/A</strong>
+            </p>
+            
+            <form id="clear-history-form" class="space-y-4">
+                 <!-- Hidden input to hold the GSTIN being cleared -->
+                 <input type="hidden" id="clear-history-gstin-hidden" value=""> 
+
+                <div class="flex justify-end space-x-3">
+                    <button type="button" onclick="closeModal('clear-history-confirm-modal')"
+                            class="px-4 py-2 bg-gray-300 text-gray-800 font-semibold rounded-lg hover:bg-gray-400 transition">
+                        Cancel
+                    </button>
+                    <button type="submit"
+                            class="px-4 py-2 bg-red-500 text-white font-semibold rounded-lg hover:bg-red-600 transition">
+                        Confirm Clear
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+</body>
+</html>
